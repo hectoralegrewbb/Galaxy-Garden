@@ -1,6 +1,6 @@
 // Escena principal: el planeta, el granjero y las tres vistas. La interfaz vive en HudScene.
 import { planets } from '../config/planets.js';
-import { crops, cropOrder } from '../config/crops.js';
+import { crops, seedOrder } from '../config/crops.js';
 import { shopItems } from '../config/shop.js';
 import {
   getLayout,
@@ -17,7 +17,7 @@ import { plantPlot, waterPlot, harvestPlot } from '../model/plotModel.js';
 import { resolveAction } from '../model/actionResolver.js';
 import { angleDelta, isAtBase } from '../model/planetLayout.js';
 import { Farmer } from '../entities/farmer.js';
-import { WaterBot } from '../entities/waterBot.js';
+import { buildRobots } from '../entities/robot.js';
 import { SurfaceRenderer } from '../view/surfaceRenderer.js';
 import { PlanetViewRenderer } from '../view/planetViewRenderer.js';
 import { GalaxyRenderer } from '../view/galaxyRenderer.js';
@@ -67,7 +67,7 @@ export class FarmScene extends Phaser.Scene {
     this.planetState = currentPlanetState(this.state);
     this.farmer = new Farmer(this.planetState.farmerAngle || 0);
     this.camAngle = this.farmer.angle;
-    this.bots = Array.from({ length: this.planetState.bots }, (_, i) => new WaterBot(i, this.layoutData.radius));
+    this.bots = buildRobots(this.planetState, this.layoutData.radius);
     this.surface = new SurfaceRenderer(this, planetId, this.layoutData);
     this.planetView = new PlanetViewRenderer(this, planetId, this.layoutData);
     // display puede ser una funcion: la textura de la superficie se recrea al cambiar el tamaño
@@ -99,7 +99,7 @@ export class FarmScene extends Phaser.Scene {
   }
 
   bindInput() {
-    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,A,D,W,SPACE,E,ENTER,Q,TAB,V,Z,X,ONE,TWO,THREE,FOUR,FIVE,ESC');
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,A,D,W,SPACE,E,ENTER,Q,TAB,V,Z,X,ONE,TWO,THREE,FOUR,FIVE,SIX,SEVEN,EIGHT,NINE,ESC');
     this.input.keyboard.addCapture('TAB,SPACE,UP,LEFT,RIGHT');
     const k = this.keys;
     k.SPACE.on('down', () => this.doAction());
@@ -112,7 +112,7 @@ export class FarmScene extends Phaser.Scene {
     k.V.on('down', () => this.cycleView());
     k.Z.on('down', () => this.zoom(-1));
     k.X.on('down', () => this.zoom(1));
-    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'].forEach((name, i) => k[name].on('down', () => this.selectCrop(cropOrder[i])));
+    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'].forEach((name, i) => k[name].on('down', () => this.selectCrop(this.unlockedSeeds()[i])));
     this.input.on('wheel', (pointer, over, dx, dy) => this.zoom(dy > 0 ? 1 : -1));
     const pick = (step) => {
       if (this.views.mode !== 'galaxy' || this.ctx.menuOpen || this.traveling) return;
@@ -186,8 +186,8 @@ export class FarmScene extends Phaser.Scene {
   }
 
   cycleCrop() {
-    const available = cropOrder.filter((id) => (this.state.seeds[id] || 0) > 0);
-    const list = available.length ? available : cropOrder;
+    const available = seedOrder.filter((id) => (this.state.seeds[id] || 0) > 0);
+    const list = available.length ? available : this.unlockedSeeds();
     const next = list[(list.indexOf(this.state.selectedCrop) + 1) % list.length];
     this.selectCrop(next);
   }
@@ -230,7 +230,7 @@ export class FarmScene extends Phaser.Scene {
         this.bus.emit('openShip');
         break;
       case 'plant':
-        if (plantPlot(plot, action.cropId)) {
+        if (plantPlot(plot, action.cropId, action.slot)) {
           this.state.seeds[action.cropId] -= 1;
           this.state.selectedCrop = action.cropId;
           this.farmer.act();
@@ -270,6 +270,10 @@ export class FarmScene extends Phaser.Scene {
       case 'noSeeds':
         this.ctx.sfx.play('denied');
         this.bus.emit('toast', 'No te quedan semillas: comprá en la nave');
+        break;
+      case 'noTreeSeeds':
+        this.ctx.sfx.play('denied');
+        this.bus.emit('toast', 'Hoyo para árbol frutal: comprá uno en la nave, pestaña Árboles');
         break;
       case 'growing':
         this.bus.emit('toast', 'Está creciendo, tiene agua de sobra');
@@ -343,12 +347,28 @@ export class FarmScene extends Phaser.Scene {
     }
   }
 
+  unlockedSeeds() {
+    return seedOrder.filter((id) => isCropUnlocked(this.state, id));
+  }
+
+  // Efectos de lo que hizo un robot (sonido solo si se ve en pantalla)
+  onRobotWork(bot, done) {
+    const angle = this.layoutData.plots[done.index].angle;
+    const near = this.surface.isNear(angle, this.camAngle) && this.views.mode === 'surface';
+    const sounds = { water: 'water', plant: 'plant', revive: 'grow', tend: 'grow', harvest: 'harvest' };
+    if (done.kind === 'plant') this.surface.effectAt(angle, 'plant');
+    if (done.kind === 'revive' || done.kind === 'tend') this.surface.effectAt(angle, 'grow');
+    if (done.kind === 'harvest') this.surface.effectAt(angle, 'harvest');
+    if (done.kind === 'plant') this.bus.emit('selection', this.state.selectedCrop);
+    if (near) this.ctx.sfx.play(sounds[done.kind]);
+  }
+
   syncBots() {
-    while (this.bots.length < this.planetState.bots) this.bots.push(new WaterBot(this.bots.length, this.layoutData.radius));
+    this.bots = buildRobots(this.planetState, this.layoutData.radius, this.bots);
   }
 
   currentUnlocks() {
-    return [...cropOrder.filter((id) => isCropUnlocked(this.state, id)), ...Object.keys(shopItems).filter((id) => isItemUnlocked(this.state, id))];
+    return [...this.unlockedSeeds(), ...Object.keys(shopItems).filter((id) => isItemUnlocked(this.state, id))];
   }
 
   checkUnlocks() {
@@ -356,7 +376,10 @@ export class FarmScene extends Phaser.Scene {
     const fresh = now.filter((key) => !this.unlockedKeys.includes(key));
     this.unlockedKeys = now;
     if (!fresh.length) return;
-    const names = fresh.map((key) => (crops[key] ? 'semillas de ' + crops[key].name : shopItems[key].name));
+    const names = fresh.map((key) => {
+      if (crops[key]) return (crops[key].slot === 'tree' ? 'plantines de ' : 'semillas de ') + crops[key].name;
+      return shopItems[key].robot ? 'robot ' + shopItems[key].name.toLowerCase() : shopItems[key].name;
+    });
     this.ctx.sfx.play('unlock');
     haptics.play('unlock');
     this.bus.emit('unlock', 'Nuevo en la nave: ' + names.join(', '));
@@ -396,8 +419,8 @@ export class FarmScene extends Phaser.Scene {
       if (ev.kind === 'wilted' && this.surface.isNear(angle, this.camAngle)) this.ctx.sfx.play('wilt');
     }
     this.bots.forEach((bot) => {
-      const watered = bot.update(dt, this.layoutData, this.planetState.plots);
-      if (watered >= 0 && this.surface.isNear(this.layoutData.plots[watered].angle, this.camAngle)) this.ctx.sfx.play('water');
+      const done = bot.update(dt, this.layoutData, this.planetState.plots, this.state);
+      if (done) this.onRobotWork(bot, done);
     });
 
     this.camAngle += angleDelta(this.camAngle, this.farmer.angle) * Math.min(1, dt * 7);

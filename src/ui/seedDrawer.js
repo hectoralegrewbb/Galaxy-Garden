@@ -1,6 +1,7 @@
 // Menu de semillas plegable (segun el boceto): en vertical sale del borde derecho,
 // en horizontal sube desde abajo al centro. Cerrado queda una pestañita con flecha.
-import { crops, cropOrder } from '../config/crops.js';
+// Muestra solo las semillas desbloqueadas: crece a medida que el planeta revive.
+import { crops, seedOrder } from '../config/crops.js';
 import { palette } from '../art/palette.js';
 import { isCropUnlocked } from '../model/gameState.js';
 import { drawPanel, makeText, uiColors } from './pixelUi.js';
@@ -18,7 +19,7 @@ export class SeedDrawer {
     this.panel = scene.add.container(0, 0);
     this.panelGraphics = scene.add.graphics();
     this.panel.add(this.panelGraphics);
-    this.slots = cropOrder.map((id) => {
+    this.slots = seedOrder.map((id) => {
       const g = scene.add.graphics();
       const icon = scene.add.image(0, 0, 'icon_' + crops[id].icon);
       const count = makeText(scene, 0, 0, '', { size: 8, color: palette.w });
@@ -71,8 +72,13 @@ export class SeedDrawer {
   layout(width, height, bottomReserved) {
     this.width = width;
     this.height = height;
+    this.bottomReserved = bottomReserved;
     this.vertical = height > width;
-    const n = this.slots.length;
+    const state = this.ctx.state;
+    const shown = this.slots.filter((slot) => isCropUnlocked(state, slot.id));
+    this.shownKey = shown.map((slot) => slot.id).join(',');
+    this.slots.forEach((slot) => [slot.g, slot.icon, slot.count, slot.zone].forEach((o) => o.setVisible(shown.includes(slot))));
+    const n = shown.length;
     const pad = 3;
     this.panelW = this.vertical ? slotW + pad * 2 : n * slotW + pad * 2;
     this.panelH = this.vertical ? n * slotH + pad * 2 : slotH + pad * 2;
@@ -81,7 +87,7 @@ export class SeedDrawer {
     this.anchorY = this.vertical ? Math.round(height * 0.5 - this.panelH / 2) : height - this.panelH - bottomReserved;
     this.panelGraphics.clear();
     drawPanel(this.panelGraphics, 0, 0, this.panelW, this.panelH, uiColors.panel, { light: uiColors.panelLight });
-    this.slots.forEach((slot, i) => {
+    shown.forEach((slot, i) => {
       const sx = this.vertical ? pad : pad + i * slotW;
       const sy = this.vertical ? pad + i * slotH : pad;
       slot.x = sx;
@@ -135,6 +141,11 @@ export class SeedDrawer {
 
   refresh() {
     const state = this.ctx.state;
+    const key = this.slots.filter((slot) => isCropUnlocked(state, slot.id)).map((slot) => slot.id).join(',');
+    if (this.width && key !== this.shownKey) {
+      this.layout(this.width, this.height, this.bottomReserved);
+      return;
+    }
     this.slots.forEach((slot) => {
       const unlocked = isCropUnlocked(state, slot.id);
       const count = state.seeds[slot.id] || 0;

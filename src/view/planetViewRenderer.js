@@ -102,7 +102,8 @@ export class PlanetViewRenderer {
       const state = view.plots[i];
       const icon = this.cropIcons[i];
       if (!state.crop) {
-        icon.setVisible(false);
+        if (plot.slot === 'tree') this.put(icon.setVisible(true).setTexture('miniTreeSpot'), plot.angle, -1);
+        else icon.setVisible(false);
         return;
       }
       icon.setVisible(true).setTexture(state.wilted ? 'miniWilt' : crops[state.crop].mini[state.stage]);
@@ -120,7 +121,8 @@ export class PlanetViewRenderer {
       this.container.add(icon);
       this.botIcons.push(icon);
     }
-    bots.forEach((bot, i) => this.put(this.botIcons[i], bot.angle, 9 + bot.bob() * 0.5));
+    this.botIcons.forEach((icon, i) => icon.setVisible(i < bots.length));
+    bots.forEach((bot, i) => this.put(this.botIcons[i].setTexture(bot.def.mini), bot.angle, 9 + bot.bob() * 0.5));
   }
 
   screenToAngle(sx, sy, camAngle) {

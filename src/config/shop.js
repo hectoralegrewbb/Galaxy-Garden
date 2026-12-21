@@ -1,4 +1,6 @@
-// Tienda de la nave (ademas de las semillas, que salen de crops.js)
+// Tienda de la nave (ademas de las semillas, que salen de crops.js, y los robots, de robots.js)
+import { robots, robotOrder } from './robots.js';
+
 export const shopItems = {
   bigCan: {
     id: 'bigCan',
@@ -8,15 +10,6 @@ export const shopItems = {
     icon: 'wateringCan',
     unlockLife: 0.05,
     once: true,
-  },
-  waterBot: {
-    id: 'waterBot',
-    name: 'Robot riego',
-    detail: 'riega solo las secas',
-    price: 140,
-    icon: 'robot',
-    unlockLife: 0.2,
-    maxPerPlanet: 3,
   },
   fuel: {
     id: 'fuel',
@@ -28,7 +21,12 @@ export const shopItems = {
   },
 };
 
-export const shopOrder = ['bigCan', 'waterBot', 'fuel'];
+for (const id of robotOrder) {
+  const r = robots[id];
+  shopItems[r.shopId] = { id: r.shopId, name: r.name, detail: r.detail, price: r.price, icon: r.icon, unlockLife: r.unlockLife, maxPerPlanet: r.max, robot: id };
+}
+
+export const shopOrder = ['bigCan', ...robotOrder.map((id) => robots[id].shopId), 'fuel'];
 
 export const startState = {
   money: 24,

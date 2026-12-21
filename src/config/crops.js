@@ -1,5 +1,5 @@
 // Cultivos. stageTimes: segundos regados para pasar de etapa 0->1, 1->2 y 2->3 (3 = listo).
-// regrow: los que vuelven a dar fruto despues de cosechar.
+// regrow: los que vuelven a dar fruto despues de cosechar. thirst: cuanto se secan (1 = normal).
 export const crops = {
   radish: {
     id: 'radish',
@@ -65,25 +65,137 @@ export const crops = {
     icon: 'sunflower',
     bigIcon: 'sunflower3',
   },
+  lettuce: {
+    id: 'lettuce',
+    name: 'Lechuga',
+    kind: 'verdura',
+    cost: 6,
+    price: 14,
+    yield: 1,
+    stageTimes: [6, 8, 10],
+    regrow: null,
+    lifeGain: 0.25,
+    unlockLife: 0.05,
+    sprites: ['sprout', 'lettuce1', 'lettuce2', 'lettuce3'],
+    mini: ['miniSprout', 'miniGrow', 'miniGrow', 'miniLettuce'],
+    icon: 'lettuce',
+    bigIcon: 'lettuce3',
+  },
+  strawberry: {
+    id: 'strawberry',
+    name: 'Frutilla',
+    kind: 'fruta',
+    cost: 12,
+    price: 7,
+    yield: 2,
+    stageTimes: [9, 12, 16],
+    regrow: { toStage: 2, harvests: 4 },
+    lifeGain: 0.2,
+    unlockLife: 0.2,
+    sprites: ['sprout', 'strawberry1', 'strawberry2', 'strawberry3'],
+    mini: ['miniSprout', 'miniGrow', 'miniGrow', 'miniStrawberry'],
+    icon: 'strawberry',
+    bigIcon: 'strawberry3',
+  },
+  corn: {
+    id: 'corn',
+    name: 'Maíz',
+    kind: 'cereal',
+    cost: 18,
+    price: 40,
+    yield: 1,
+    stageTimes: [11, 16, 22],
+    regrow: null,
+    lifeGain: 0.35,
+    unlockLife: 0.25,
+    sprites: ['sprout', 'corn1', 'corn2', 'corn3'],
+    mini: ['miniSprout', 'miniGrow', 'miniGrow', 'miniCorn'],
+    icon: 'corn',
+    bigIcon: 'bigCorn',
+  },
+  pumpkin: {
+    id: 'pumpkin',
+    name: 'Calabaza',
+    kind: 'verdura',
+    cost: 30,
+    price: 85,
+    yield: 1,
+    stageTimes: [16, 24, 32],
+    regrow: null,
+    lifeGain: 0.45,
+    unlockLife: 0.4,
+    sprites: ['sprout', 'pumpkin1', 'pumpkin2', 'pumpkin3'],
+    mini: ['miniSprout', 'miniGrow', 'miniGrow', 'miniPumpkin'],
+    icon: 'pumpkin',
+    bigIcon: 'pumpkin3',
+  },
+
+  // Frutales: van en los hoyos de atras (slot 'tree'). Caros, pero dan mucha fruta para siempre
+  // y se secan mas despacio porque tienen raices hondas.
   apple: {
     id: 'apple',
     name: 'Manzano',
     kind: 'frutal',
+    slot: 'tree',
     cost: 70,
     price: 8,
-    yield: 3,
+    yield: 4,
     stageTimes: [18, 34, 40],
     regrow: { toStage: 2, harvests: Infinity },
-    lifeGain: 0.3,
-    unlockLife: 0.45,
-    sprites: ['sprout', 'appleTree1', 'appleTree2', 'appleTree3'],
+    thirst: 0.5,
+    lifeGain: 0.4,
+    unlockLife: 0.1,
+    sprites: ['sprout', 'appleTree1', 'appleTreeBig2', 'appleTreeBig3'],
     mini: ['miniSprout', 'miniApple1', 'miniApple2', 'miniApple3'],
     icon: 'apple',
     bigIcon: 'bigApple',
   },
+  orange: {
+    id: 'orange',
+    name: 'Naranjo',
+    kind: 'frutal',
+    slot: 'tree',
+    cost: 120,
+    price: 10,
+    yield: 5,
+    stageTimes: [22, 40, 45],
+    regrow: { toStage: 2, harvests: Infinity },
+    thirst: 0.5,
+    lifeGain: 0.45,
+    unlockLife: 0.3,
+    sprites: ['sprout', 'appleTree1', 'orangeTree2', 'orangeTree3'],
+    mini: ['miniSprout', 'miniApple1', 'miniApple2', 'miniOrange3'],
+    icon: 'orange',
+    bigIcon: 'bigOrange',
+  },
+  banana: {
+    id: 'banana',
+    name: 'Bananero',
+    kind: 'frutal',
+    slot: 'tree',
+    cost: 200,
+    price: 13,
+    yield: 6,
+    stageTimes: [26, 48, 50],
+    regrow: { toStage: 2, harvests: Infinity },
+    thirst: 0.45,
+    lifeGain: 0.5,
+    unlockLife: 0.5,
+    sprites: ['sprout', 'bananaTree1', 'bananaTree2', 'bananaTree3'],
+    mini: ['miniSprout', 'miniBanana1', 'miniBanana2', 'miniBanana3'],
+    icon: 'banana',
+    bigIcon: 'bigBanana',
+  },
 };
 
-export const cropOrder = ['radish', 'carrot', 'tomato', 'sunflower', 'apple'];
+// Canteros (de adelante) y hoyos de arbol (de atras)
+export const cropOrder = ['radish', 'lettuce', 'carrot', 'tomato', 'strawberry', 'corn', 'sunflower', 'pumpkin'];
+export const treeOrder = ['apple', 'orange', 'banana'];
+export const seedOrder = [...cropOrder, ...treeOrder];
+
+export function slotOf(cropId) {
+  return crops[cropId] && crops[cropId].slot === 'tree' ? 'tree' : 'bed';
+}
 
 export const care = {
   dryPerSecond: 1 / 38, // humedad que pierde una parcela por segundo

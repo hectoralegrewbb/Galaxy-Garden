@@ -1,8 +1,9 @@
 // Estado y reglas de una parcela. Sin Phaser, se puede probar con node.
-import { crops, care } from '../config/crops.js';
+import { crops, care, slotOf } from '../config/crops.js';
+import { careBoost } from '../config/robots.js';
 
 export function emptyPlot() {
-  return { crop: null, stage: 0, progress: 0, moisture: 0, dryFor: 0, wilted: false, harvests: 0, life: 0 };
+  return { crop: null, stage: 0, progress: 0, moisture: 0, dryFor: 0, wilted: false, harvests: 0, life: 0, tended: 0 };
 }
 
 export function isRipe(plot) {
@@ -20,6 +21,8 @@ export function needsWater(plot) {
 // Avanza el tiempo. Devuelve la lista de cosas que pasaron (para efectos y sonidos).
 export function updatePlot(plot, dt, dryness = 1, rainPerSecond = 0) {
   const events = [];
+  const thirst = plot.crop ? crops[plot.crop].thirst || 1 : 1;
+  if (plot.tended > 0) plot.tended = Math.max(0, plot.tended - dt);
   if (rainPerSecond > 0) {
     plot.moisture = Math.min(1, plot.moisture + rainPerSecond * dt);
     plot.dryFor = 0;
@@ -28,7 +31,7 @@ export function updatePlot(plot, dt, dryness = 1, rainPerSecond = 0) {
       events.push('revived');
     }
   } else if (plot.moisture > 0) {
-    plot.moisture = Math.max(0, plot.moisture - care.dryPerSecond * dryness * dt);
+    plot.moisture = Math.max(0, plot.moisture - care.dryPerSecond * dryness * thirst * dt);
     plot.dryFor = 0;
   } else if (plot.crop) {
     plot.dryFor += dt;
@@ -40,7 +43,7 @@ export function updatePlot(plot, dt, dryness = 1, rainPerSecond = 0) {
   if (!plot.crop || isRipe(plot) || plot.wilted || plot.moisture <= 0) return events;
 
   const crop = crops[plot.crop];
-  plot.progress += dt;
+  plot.progress += plot.tended > 0 ? dt * careBoost.growth : dt;
   plot.life = Math.min(1, plot.life + care.lifeWhileGrowing * dt);
   const needed = crop.stageTimes[plot.stage];
   if (plot.progress >= needed) {
@@ -52,8 +55,9 @@ export function updatePlot(plot, dt, dryness = 1, rainPerSecond = 0) {
   return events;
 }
 
-export function plantPlot(plot, cropId) {
-  if (plot.crop || !crops[cropId]) return false;
+// slot: 'bed' (cantero) o 'tree' (hoyo de arbol). Cada semilla va en su lugar.
+export function plantPlot(plot, cropId, slot = 'bed') {
+  if (plot.crop || !crops[cropId] || slotOf(cropId) !== slot) return false;
   plot.crop = cropId;
   plot.stage = 0;
   plot.progress = 0;

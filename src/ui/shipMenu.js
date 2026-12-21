@@ -1,6 +1,8 @@
-// Menu de la nave: vender la cosecha y comprar semillas, herramientas, robots y combustible.
-import { crops, cropOrder } from '../config/crops.js';
+// Menu de la nave: vender la cosecha y comprar semillas, arboles, herramientas, robots y combustible.
+// Tres pestañas para que entre en un celular parado: Cultivos, Árboles y Equipo.
+import { crops, cropOrder, treeOrder } from '../config/crops.js';
 import { shopItems, shopOrder } from '../config/shop.js';
+import { robotByShopId } from '../config/robots.js';
 import { palette } from '../art/palette.js';
 import {
   basketValue,
@@ -16,6 +18,13 @@ import { drawPanel, makeText, PixelButton, uiColors } from './pixelUi.js';
 import { haptics } from '../systems/haptics.js';
 
 const rowHeight = 23;
+const tabs = [
+  { id: 'seeds', label: 'Plantas' },
+  { id: 'trees', label: 'Árboles' },
+  { id: 'gear', label: 'Equipo' },
+];
+const tabTop = 22;
+const rowsTop = 40;
 
 export class ShipMenu {
   constructor(scene, ctx) {
@@ -23,6 +32,7 @@ export class ShipMenu {
     this.ctx = ctx;
     this.container = scene.add.container(0, 0).setDepth(100).setVisible(false);
     this.rows = [];
+    this.tab = 'seeds';
   }
 
   isOpen() {
@@ -49,12 +59,18 @@ export class ShipMenu {
     this.ctx.bus.emit('shipClosed');
   }
 
-  entries() {
-    return [
-      { type: 'sell' },
-      ...cropOrder.map((id) => ({ type: 'seed', id })),
-      ...shopOrder.map((id) => ({ type: 'item', id })),
-    ];
+  entries(tab = this.tab) {
+    const list = { seeds: cropOrder, trees: treeOrder, gear: shopOrder }[tab];
+    return [{ type: 'sell' }, ...list.map((id) => ({ type: tab === 'gear' ? 'item' : 'seed', id }))];
+  }
+
+  showTab(id) {
+    if (id === this.tab) return;
+    this.tab = id;
+    this.ctx.sfx.play('click');
+    this.build();
+    this.focusIndex = tabs.findIndex((t) => t.id === id);
+    this.drawFocus();
   }
 
   build() {
@@ -66,11 +82,12 @@ export class ShipMenu {
     this.container.add(dim);
 
     const entries = this.entries();
+    const most = Math.max(...tabs.map((t) => this.entries(t.id).length));
     const columns = width >= 330 && height < 300 ? 2 : 1;
     const perColumn = Math.ceil(entries.length / columns);
     const colWidth = Math.min(196, Math.floor((width - 14) / columns));
     const panelW = colWidth * columns + 8;
-    const panelH = 26 + perColumn * rowHeight + 6;
+    const panelH = rowsTop + Math.ceil(most / columns) * rowHeight + 4;
     const px = Math.round((width - panelW) / 2);
     const py = Math.max(4, Math.round((height - panelH) / 2));
 
@@ -85,18 +102,34 @@ export class ShipMenu {
     const closeBtn = new PixelButton(scene, { width: 18, height: 16, icon: 'icon_close', fill: uiColors.red, dark: 0xa83440, onPress: () => this.close() });
     closeBtn.setPosition(panelW - 22, 3);
     this.panel.add([title, coin, this.moneyText, closeBtn.container]);
+    const tabW = Math.floor((panelW - 8 - (tabs.length - 1) * 2) / tabs.length);
+    this.tabButtons = tabs.map((t, i) => {
+      const active = t.id === this.tab;
+      const b = new PixelButton(scene, {
+        width: tabW,
+        height: 15,
+        text: t.label,
+        fill: active ? uiColors.yellow : uiColors.panelLight,
+        dark: active ? uiColors.yellowDark : 0x1d1840,
+        textColor: active ? palette.k : palette.w,
+        onPress: () => this.showTab(t.id),
+      });
+      b.setPosition(4 + i * (tabW + 2), tabTop);
+      this.panel.add(b.container);
+      return b;
+    });
 
     this.rows = [];
     entries.forEach((entry, i) => {
       const col = Math.floor(i / perColumn);
       const row = i % perColumn;
       const rx = 4 + col * colWidth;
-      const ry = 24 + row * rowHeight;
+      const ry = rowsTop + row * rowHeight;
       this.rows.push(this.buildRow(entry, rx, ry, colWidth - 4));
     });
     this.focusGraphics = scene.add.graphics();
     this.panel.add(this.focusGraphics);
-    this.focusables = [...this.rows.flatMap((row) => [...row.buttons].reverse()), closeBtn];
+    this.focusables = [...this.tabButtons, ...this.rows.flatMap((row) => [...row.buttons].reverse()), closeBtn];
     this.container.add(this.panel);
     this.refresh();
   }
@@ -189,9 +222,9 @@ export class ShipMenu {
         let extra = '';
         let done = false;
         if (entry.id === 'bigCan' && state.canCapacity >= 10) done = true;
-        if (entry.id === 'waterBot') extra = ' ' + planet.bots + '/' + item.maxPerPlanet;
+        if (item.robot) extra = ' ' + planet.robots[item.robot] + '/' + item.maxPerPlanet;
         if (entry.id === 'fuel') extra = ' tenés ' + state.fuel;
-        if (entry.id === 'waterBot' && planet.bots >= item.maxPerPlanet) done = true;
+        if (item.robot && planet.robots[item.robot] >= item.maxPerPlanet) done = true;
         row.name.setText(item.name);
         row.detail.setText(!unlocked ? 'vida ' + Math.round(item.unlockLife * 100) + '%' : done ? 'listo' + extra : '$' + item.price + extra);
         row.detail.setColor(unlocked && !done ? palette.y : palette.s);
@@ -237,7 +270,8 @@ export class ShipMenu {
     haptics.play('tap');
     this.ctx.bus.emit('shop:bought', itemId);
     if (itemId === 'fuel') this.ctx.bus.emit('toast', 'Combustible cargado: elegí destino en la vista galaxia');
-    if (itemId === 'waterBot') this.ctx.bus.emit('toast', '¡Robot regador en órbita!');
+    const robot = robotByShopId(itemId);
+    if (robot) this.ctx.bus.emit('toast', robot.toast);
     this.refresh();
     return true;
   }

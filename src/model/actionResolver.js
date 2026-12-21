@@ -1,5 +1,5 @@
 // Decide que hace el boton de accion segun donde esta parado el granjero. Sin Phaser.
-import { crops, cropOrder } from '../config/crops.js';
+import { crops, cropOrder, treeOrder, slotOf } from '../config/crops.js';
 import { plotAt, isAtBase } from './planetLayout.js';
 import { isRipe, needsWater } from './plotModel.js';
 
@@ -15,9 +15,16 @@ export function resolveAction(state, layout, plots, angle) {
       : { kind: 'noWater', plotIndex: plot.index, icon: 'icon_dropEmpty', bigIcon: 'bigDropEmpty' };
   }
   if (p.crop) return { kind: 'growing', plotIndex: plot.index, icon: null, bigIcon: 'bigHand' };
-  const selected = (state.seeds[state.selectedCrop] || 0) > 0 ? state.selectedCrop : cropOrder.find((id) => (state.seeds[id] || 0) > 0);
-  if (selected) return { kind: 'plant', plotIndex: plot.index, cropId: selected, icon: 'icon_seedBag', bigIcon: 'bigSeed' };
-  return { kind: 'noSeeds', plotIndex: plot.index, icon: 'icon_seedBag', bigIcon: 'bigSeed' };
+  const selected = pickSeed(state, plot.slot);
+  if (selected) return { kind: 'plant', plotIndex: plot.index, cropId: selected, slot: plot.slot, icon: 'icon_seedBag', bigIcon: plot.slot === 'tree' ? 'bigTreeSeed' : 'bigSeed' };
+  return { kind: plot.slot === 'tree' ? 'noTreeSeeds' : 'noSeeds', plotIndex: plot.index, icon: 'icon_seedBag', bigIcon: 'bigSeed' };
+}
+
+// La semilla elegida si sirve para este lugar; si no, la primera que tengas que sirva
+export function pickSeed(state, slot) {
+  const has = (id) => (state.seeds[id] || 0) > 0;
+  if (has(state.selectedCrop) && slotOf(state.selectedCrop) === slot) return state.selectedCrop;
+  return (slot === 'tree' ? treeOrder : cropOrder).find(has) || null;
 }
 
 export const actionLabels = {
@@ -27,6 +34,7 @@ export const actionLabels = {
   noWater: 'Sin agua',
   plant: 'Sembrar',
   noSeeds: 'Sin semillas',
+  noTreeSeeds: 'Hoyo de árbol',
   growing: 'Creciendo',
   none: '',
 };

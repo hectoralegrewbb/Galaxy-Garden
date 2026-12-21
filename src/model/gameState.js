@@ -1,6 +1,7 @@
 // Estado de la partida: plata, inventario, planetas. Guardado en localStorage. Sin Phaser.
 import { planets } from '../config/planets.js';
-import { crops, cropOrder } from '../config/crops.js';
+import { crops, cropOrder, seedOrder } from '../config/crops.js';
+import { robotOrder } from '../config/robots.js';
 import { shopItems, startState } from '../config/shop.js';
 import { saveKey, offlineCapSeconds } from '../config/constants.js';
 import { buildLayout } from './planetLayout.js';
@@ -38,10 +39,20 @@ export function createState() {
 }
 
 export function ensurePlanet(state, planetId) {
+  const layout = getLayout(planetId);
   if (!state.planets[planetId]) {
-    const layout = getLayout(planetId);
-    state.planets[planetId] = { plots: layout.plots.map(() => emptyPlot()), bots: 0, farmerAngle: 0 };
+    state.planets[planetId] = { plots: layout.plots.map(() => emptyPlot()), robots: {}, farmerAngle: 0 };
   }
+  const planet = state.planets[planetId];
+  // Partidas viejas: suman los hoyos de arbol y pasan los robots regadores al formato nuevo
+  while (planet.plots.length < layout.plots.length) planet.plots.push(emptyPlot());
+  if (!planet.robots) planet.robots = {};
+  if (planet.bots) {
+    planet.robots.water = (planet.robots.water || 0) + planet.bots;
+    delete planet.bots;
+  }
+  for (const id of robotOrder) planet.robots[id] = planet.robots[id] || 0;
+  planet.bedCount = layout.bedPlotCount;
   if (!state.planets[planetId].weather) state.planets[planetId].weather = createWeather(planetId);
   return state.planets[planetId];
 }
@@ -51,9 +62,11 @@ export function currentPlanetState(state) {
 }
 
 export function planetLife(planetState) {
-  if (!planetState.plots.length) return 0;
+  // Se mide contra los canteros: los arboles suman vida extra
+  const beds = planetState.bedCount || planetState.plots.length;
+  if (!beds) return 0;
   const total = planetState.plots.reduce((sum, p) => sum + p.life, 0);
-  return total / planetState.plots.length;
+  return Math.min(1, total / beds);
 }
 
 // Lo desbloqueado no se pierde al viajar: cuenta el planeta mas vivo que tengas
@@ -108,9 +121,9 @@ export function buyItem(state, itemId) {
     if (state.canCapacity >= 10) return 'owned';
     state.canCapacity = 10;
     state.water = 10;
-  } else if (itemId === 'waterBot') {
-    if (planet.bots >= item.maxPerPlanet) return 'max';
-    planet.bots += 1;
+  } else if (item.robot) {
+    if (planet.robots[item.robot] >= item.maxPerPlanet) return 'max';
+    planet.robots[item.robot] += 1;
   } else if (itemId === 'fuel') {
     state.fuel += 1;
   }
@@ -128,7 +141,7 @@ export function travelTo(state, planetId) {
 }
 
 export function firstSeedAvailable(state) {
-  return cropOrder.find((id) => (state.seeds[id] || 0) > 0) || state.selectedCrop;
+  return seedOrder.find((id) => (state.seeds[id] || 0) > 0) || state.selectedCrop;
 }
 
 export function updateWorld(state, dt) {

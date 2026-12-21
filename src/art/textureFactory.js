@@ -1,6 +1,7 @@
 // Convierte los sprites de texto en texturas de Phaser, con contorno automatico.
 import { palette } from './palette.js';
 import { spriteDefs, iconDefs, miniDefs, bigIconDefs } from './spriteDefs.js';
+import { orchardSprites, orchardIcons, orchardMinis, orchardBigIcons } from './orchardDefs.js';
 
 const outlineColor = palette.k;
 
@@ -92,13 +93,12 @@ function makeWilted(scene, key) {
 }
 
 export function buildTextures(scene) {
-  for (const [key, def] of Object.entries(spriteDefs)) addCanvas(scene, key, rowsToCanvas(def.rows, def.outline));
-  for (const [key, rows] of Object.entries(iconDefs)) addCanvas(scene, 'icon_' + key, rowsToCanvas(rows, true));
-  for (const [key, rows] of Object.entries(bigIconDefs)) addCanvas(scene, key, rowsToCanvas(rows, true));
-  for (const [key, rows] of Object.entries(miniDefs)) addCanvas(scene, key, rowsToCanvas(rows, false));
-  ['sprout', 'radish1', 'radish2', 'carrot1', 'carrot2', 'tomato1', 'tomato2', 'sunflower1', 'sunflower2', 'appleTree1', 'appleTree2'].forEach((key) =>
-    makeWilted(scene, key),
-  );
+  for (const [key, def] of Object.entries({ ...spriteDefs, ...orchardSprites })) addCanvas(scene, key, rowsToCanvas(def.rows, def.outline));
+  for (const [key, rows] of Object.entries({ ...iconDefs, ...orchardIcons })) addCanvas(scene, 'icon_' + key, rowsToCanvas(rows, true));
+  for (const [key, rows] of Object.entries({ ...bigIconDefs, ...orchardBigIcons })) addCanvas(scene, key, rowsToCanvas(rows, true));
+  for (const [key, rows] of Object.entries({ ...miniDefs, ...orchardMinis })) addCanvas(scene, key, rowsToCanvas(rows, false));
+  const growing = ['radish', 'carrot', 'tomato', 'sunflower', 'lettuce', 'strawberry', 'corn', 'pumpkin', 'appleTree', 'bananaTree'];
+  ['sprout', 'orangeTree2', 'appleTreeBig2', ...growing.flatMap((name) => [name + '1', name + '2'])].forEach((key) => makeWilted(scene, key));
   makeSquare(scene, 'px1', 1, '#ffffff');
   makeSquare(scene, 'px2', 2, '#ffffff');
   makeSquare(scene, 'px3', 3, '#ffffff');

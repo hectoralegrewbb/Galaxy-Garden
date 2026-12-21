@@ -10,6 +10,13 @@ import { WorldParticles } from './worldParticles.js';
 import { lifeSampler, lifeSignature } from './lifeField.js';
 import { SurfaceWeather } from './surfaceWeather.js';
 
+// Chispas que suelta cada robot mientras trabaja
+const botSparks = {
+  water: [0x6cb6f0, 0xd8f2ff],
+  plant: [0xb9854f, 0x8a5a3a],
+  care: [0xb5e36a, 0xff9ab8],
+  harvest: [0xffe98a, 0xf08a2a],
+};
 
 export class SurfaceRenderer {
   constructor(scene, planetId, layout) {
@@ -29,7 +36,18 @@ export class SurfaceRenderer {
     this.planetImage = scene.make.image({ key: '__DEFAULT' }, false);
     this.container.add(this.planetImage);
 
-    this.soils = layout.plots.map((plot) => this.place(scene.make.image({ key: 'soilDry' }, false).setOrigin(0.5, 0.62), plot.angle, -1));
+    // Capa de atras: hoyos y arboles frutales, detras de los canteros, la deco y el granjero
+    this.soils = [];
+    this.cropImages = [];
+    layout.plots.forEach((plot) => {
+      if (plot.slot !== 'tree') return;
+      this.soils[plot.index] = this.place(scene.make.image({ key: 'treeSpotDry' }, false).setOrigin(0.5, 0.85), plot.angle, -1);
+      this.cropImages[plot.index] = this.place(scene.make.image({ key: 'sprout' }, false).setOrigin(0.5, 1).setVisible(false), plot.angle, -2);
+    });
+    layout.plots.forEach((plot) => {
+      if (plot.slot === 'tree') return;
+      this.soils[plot.index] = this.place(scene.make.image({ key: 'soilDry' }, false).setOrigin(0.5, 0.62), plot.angle, -1);
+    });
     this.decor = layout.decor.map((d) => {
       const image = this.place(scene.make.image({ key: d.kind }, false).setOrigin(0.5, 1), d.angle, -1);
       image.setFlipX(d.flip);
@@ -40,7 +58,10 @@ export class SurfaceRenderer {
     );
     this.farmerImage = scene.make.image({ key: 'farmerIdle0' }, false).setOrigin(0.5, 1);
     this.container.add(this.farmerImage);
-    this.cropImages = layout.plots.map((plot) => this.place(scene.make.image({ key: 'sprout' }, false).setOrigin(0.5, 1).setVisible(false), plot.angle, -2));
+    layout.plots.forEach((plot) => {
+      if (plot.slot === 'tree') return;
+      this.cropImages[plot.index] = this.place(scene.make.image({ key: 'sprout' }, false).setOrigin(0.5, 1).setVisible(false), plot.angle, -2);
+    });
     this.thirstIcons = layout.plots.map(() => scene.make.image({ key: 'icon_drop' }, false).setVisible(false));
     this.botImages = [];
     this.bubble = scene.make.image({ key: 'icon_hand' }, false).setVisible(false);
@@ -128,7 +149,9 @@ export class SurfaceRenderer {
   syncPlots(plots) {
     this.layout.plots.forEach((plot, i) => {
       const state = plots[i];
-      this.soils[i].setTexture(state.moisture > 0.04 ? 'soilWet' : 'soilDry');
+      const wet = state.moisture > 0.04;
+      if (plot.slot === 'tree') this.soils[i].setTexture(wet ? 'treeSpotWet' : 'treeSpotDry');
+      else this.soils[i].setTexture(wet ? 'soilWet' : 'soilDry');
       const image = this.cropImages[i];
       const icon = this.thirstIcons[i];
       if (!state.crop) {
@@ -182,11 +205,11 @@ export class SurfaceRenderer {
     bots.forEach((bot, i) => {
       const image = this.botImages[i];
       const p = polarToLocal(bot.angle, this.radius + bot.hover + bot.bob());
-      image.setTexture(Math.floor(bot.time * 6) % 2 ? 'waterBot1' : 'waterBot0').setPosition(p.x, p.y).setRotation(bot.angle);
+      image.setTexture(bot.frameKey()).setPosition(p.x, p.y).setRotation(bot.angle);
       image.setFlipX(bot.direction < 0);
       if (bot.spraying > 0 && Math.random() < 0.5) {
         const d = polarToLocal(bot.angle, this.radius + bot.hover - 6);
-        this.particles.burst(d.x, d.y, { color: [0x6cb6f0, 0xd8f2ff], count: 1, speed: 20, up: -1, life: 0.5 });
+        this.particles.burst(d.x, d.y, { color: botSparks[bot.type] || botSparks.water, count: 1, speed: 20, up: -1, life: 0.5 });
       }
     });
   }

@@ -50,7 +50,7 @@ export function buildLayout(planet) {
   for (let bed = 0; bed < bedCount; bed += 1) {
     for (let i = 0; i < planet.bedSize; i += 1) {
       const center = s + plotSpacing * (i + 0.5);
-      plots.push({ index: plots.length, bed, angle: center / radius });
+      plots.push({ index: plots.length, bed, slot: 'bed', angle: center / radius });
     }
     s += bedLength;
     gaps.push({ from: s, to: s + gap });
@@ -75,13 +75,18 @@ export function buildLayout(planet) {
     decor.push({ kind: 'tuft', angle: wrapAngle((g.from + span * 0.5) / radius), flip: rng() < 0.5 });
   });
 
+  // Un hoyo de arbol en el medio de cada hueco: se dibuja atras de los canteros y del granjero.
+  // Van al final de la lista para no mover los indices de partidas guardadas.
+  const bedPlotCount = plots.length;
+  gaps.forEach((g) => plots.push({ index: plots.length, bed: -1, slot: 'tree', angle: wrapAngle((g.from + (g.to - g.from) / 2) / radius) }));
+
   const structures = [
     { kind: 'ship', angle: 0 },
     { kind: 'waterTank', angle: wrapAngle(-31 / radius) },
     { kind: 'sellCrate', angle: 30 / radius },
   ];
 
-  return { radius, circumference, plots, decor, structures, baseArc: baseHalfWidth / radius };
+  return { radius, circumference, plots, bedPlotCount, decor, structures, baseArc: baseHalfWidth / radius };
 }
 
 // Parcela mas cercana a un angulo, o null si no hay ninguna a menos de media parcela
