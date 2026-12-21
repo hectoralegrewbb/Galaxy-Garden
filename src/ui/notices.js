@@ -25,7 +25,7 @@ export class Notices {
     on('toast', (text) => this.toast(text, palette.Y));
     on('unlock', (text) => this.toast(text, palette.l, 3.6, true));
     on('harvestFly', (info) => this.fly(info.icon, info.x, info.y, 'basket', info.amount));
-    on('coinBurst', (amount) => this.coinBurst(amount));
+    on('coinBurst', (amount, text) => this.coinBurst(amount, text));
   }
 
   layout(width, height, top) {
@@ -121,7 +121,8 @@ export class Notices {
     hud.tweens.add({ targets: label, y: y - 26, alpha: 0, duration: 800, onComplete: () => label.destroy() });
   }
 
-  coinBurst(amount) {
+  // text: aviso propio; false = sin aviso (lo da otro, como un logro)
+  coinBurst(amount, text) {
     const hud = this.scene;
     const coins = Math.min(10, 3 + Math.floor(amount / 15));
     for (let i = 0; i < coins; i += 1) {
@@ -129,7 +130,7 @@ export class Notices {
       const y = this.height / 2 + (Math.random() - 0.5) * 30;
       hud.time.delayedCall(i * 50, () => this.fly('icon_coin', x, y, 'money', 1));
     }
-    this.toast('Vendiste la cosecha: +$' + amount, palette.Y, 2);
+    if (text !== false) this.toast(text || 'Vendiste la cosecha: +$' + amount, palette.Y, 2);
   }
 
   bump(target) {

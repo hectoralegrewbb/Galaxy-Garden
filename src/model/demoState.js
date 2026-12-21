@@ -1,16 +1,17 @@
 // Partida de muestra para capturas y pruebas (?demo en la direccion). No toca la partida guardada.
 import { createState, currentPlanetState, getLayout } from './gameState.js';
 import { cropOrder, treeOrder } from '../config/crops.js';
+import { planetOrder } from '../config/planets.js';
 
 export function createDemoState() {
-  const state = createState();
+  const state = createState({ galaxySeed: 4242 });
   state.money = 640;
   state.seeds = { radish: 6, lettuce: 4, carrot: 4, tomato: 3, strawberry: 3, corn: 2, sunflower: 2, pumpkin: 1, apple: 1, orange: 1 };
   state.basket = { radish: 3, carrot: 2 };
   state.fuel = 1;
   state.introSeen = true;
   state.tutorialStep = 99;
-  state.visited = ['brote', 'duna'];
+  state.visited = planetOrder.slice(0, 2);
   const planet = currentPlanetState(state);
   planet.robots.water = 1;
   planet.robots.care = 1;

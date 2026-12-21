@@ -1,18 +1,11 @@
 // Vista galaxia: los planetas como un mapa, unidos por rutas punteadas.
 import { planets, planetOrder } from '../config/planets.js';
+import { galaxyMap } from '../model/galaxyGen.js';
 import { paintPlanet } from '../art/planetPainter.js';
 import { fontFamily } from '../config/constants.js';
 import { palette } from '../art/palette.js';
 
-// Posiciones normalizadas (0..1) en la pantalla, apaisada y vertical
-const spots = {
-  landscape: { brote: [0.22, 0.55], duna: [0.5, 0.3], bruma: [0.78, 0.58] },
-  portrait: { brote: [0.34, 0.74], duna: [0.68, 0.46], bruma: [0.36, 0.16] },
-};
-const routes = [
-  ['brote', 'duna'],
-  ['duna', 'bruma'],
-];
+// Las posiciones (0..1) y las rutas salen de la galaxia de la partida (model/galaxyGen.js)
 
 export class GalaxyRenderer {
   constructor(scene) {
@@ -30,7 +23,8 @@ export class GalaxyRenderer {
       const sub = scene.add.text(0, 0, '', { fontFamily, fontSize: '8px', color: palette.g }).setOrigin(0.5, 0);
       const weatherIcon = scene.add.image(0, 0, 'icon_sun').setVisible(false);
       this.container.add([image, label, sub, weatherIcon]);
-      this.nodes[id] = { image, label, sub, weatherIcon, x: 0, y: 0, size: 12 + planetOrder.indexOf(id) * 5, signature: '' };
+      const size = Math.max(10, Math.min(20, Math.round(planets[id].radius / 10)));
+      this.nodes[id] = { image, label, sub, weatherIcon, x: 0, y: 0, size, signature: '' };
     }
     this.marker = scene.add.image(0, 0, 'miniShip').setOrigin(0.5, 1);
     this.ring = scene.add.graphics();
@@ -40,7 +34,7 @@ export class GalaxyRenderer {
   }
 
   resize(width, height) {
-    const map = width >= height ? spots.landscape : spots.portrait;
+    const map = width >= height ? galaxyMap.spots.landscape : galaxyMap.spots.portrait;
     this.width = width;
     this.height = height;
     const top = height > width ? 70 : 44;
@@ -70,9 +64,9 @@ export class GalaxyRenderer {
         g.fillRect(Math.round(a.x + (b.x - a.x) * t) - 1, Math.round(a.y + (b.y - a.y) * t) - 1, 2, 2);
       }
     };
-    for (const [from, to] of routes) dots(this.nodes[from], this.nodes[to], 0x8c7fc0);
+    for (const [from, to] of galaxyMap.routes) dots(this.nodes[from], this.nodes[to], 0x8c7fc0);
     // ruta que se pierde a planetas que todavia no existen
-    const last = this.nodes.bruma;
+    const last = this.nodes[planetOrder[planetOrder.length - 1]];
     const away = this.width >= this.height ? { x: last.x + 120, y: last.y + 70 } : { x: last.x - 100, y: last.y - 80 };
     dots(last, away, 0x4a3f7a);
   }
@@ -101,7 +95,7 @@ export class GalaxyRenderer {
         node.image.setTexture(key);
       }
       const visited = info.visited.includes(id);
-      node.image.setRotation(this.time * 0.15 * (id === 'duna' ? -1 : 1));
+      node.image.setRotation(this.time * 0.15 * (planetOrder.indexOf(id) % 2 ? -1 : 1));
       node.image.setAlpha(visited || id === info.current ? 1 : 0.75);
       node.sub.setText(visited ? Math.round(life * 100) + '%' : 'sin visitar');
       node.sub.setColor(visited ? palette.g : palette.s);

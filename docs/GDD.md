@@ -53,6 +53,29 @@ Algunos se desbloquean con la vida del planeta.
 - Robot regador: orbita el planeta y riega solo las parcelas secas.
 - Combustible: permite viajar a otro planeta.
 
+## Galaxia de cada partida
+- Brote es siempre el primer planeta, igual para todos.
+- Los otros cuatro se arman al azar con la semilla de la partida: nombre (tipo "Navia", "Qurilia-87" o "AR91"), tamaño, color del suelo seco, qué tan rápido se seca y su clima (más lluvia o más polvo). Los nombres no se repiten dentro de una galaxia.
+- Cada partida nueva tiene su propia galaxia; al cargar una partida guardada vuelve la misma.
+- El mapa de la vista galaxia también sale de la semilla: un camino que serpentea con rutas punteadas.
+- Las partidas de antes de este cambio conservan Duna y Bruma.
+
+## Partidas guardadas
+- Tres ranuras. Cada una muestra planeta, vida, plata, planetas visitados y logros.
+- Una ranura vacía arranca una galaxia nueva al azar. Borrar pide confirmación.
+- Desde el juego, Logros → Menú guarda y vuelve a la pantalla de partidas.
+
+## Logros y metas
+18 logros con premio en monedas, de fáciles a difíciles: primera cosecha y venta, sembrar, regar, primer árbol, primer robot, ahorros, vida del planeta (25%, 50% y 100%), lluvias, viajar, huerto de 6 árboles, flota de 4 robots, cosechas grandes y explorar toda la galaxia.
+- Al lograr uno: cartel dorado, sonido, vibración y monedas que vuelan al contador; después aparece la próxima meta.
+- El botón del trofeo (o la tecla L) abre la lista con el progreso de cada uno y la meta actual.
+
+## Mundo vivo
+- Mariposas de colores revolotean sobre lo que creciste; hay más cuanto más vivo está el planeta.
+- Polen y pétalos suben de las plantas con vida.
+- Todo lo que crece se mueve con un viento suave (los árboles apenas).
+- Cuando una parcela sube un escalón de vida, suelta pétalos; el pasto y las flores nuevas brotan con un saltito y hojitas.
+
 ## Vistas (según el boceto)
 Tres niveles de zoom, con los botones + y -, la rueda del mouse o Tab:
 1. **Superficie:** de cerca, tipo plataformas, con la curva del piso. El mundo se dibuja a escala 1 y se agranda x2 entero, así los píxeles no se deforman aunque el planeta gire.

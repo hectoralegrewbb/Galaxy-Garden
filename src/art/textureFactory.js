@@ -2,6 +2,7 @@
 import { palette } from './palette.js';
 import { spriteDefs, iconDefs, miniDefs, bigIconDefs } from './spriteDefs.js';
 import { orchardSprites, orchardIcons, orchardMinis, orchardBigIcons } from './orchardDefs.js';
+import { lifeSprites, lifeIcons } from './lifeDefs.js';
 
 const outlineColor = palette.k;
 
@@ -93,8 +94,8 @@ function makeWilted(scene, key) {
 }
 
 export function buildTextures(scene) {
-  for (const [key, def] of Object.entries({ ...spriteDefs, ...orchardSprites })) addCanvas(scene, key, rowsToCanvas(def.rows, def.outline));
-  for (const [key, rows] of Object.entries({ ...iconDefs, ...orchardIcons })) addCanvas(scene, 'icon_' + key, rowsToCanvas(rows, true));
+  for (const [key, def] of Object.entries({ ...spriteDefs, ...orchardSprites, ...lifeSprites })) addCanvas(scene, key, rowsToCanvas(def.rows, def.outline));
+  for (const [key, rows] of Object.entries({ ...iconDefs, ...orchardIcons, ...lifeIcons })) addCanvas(scene, 'icon_' + key, rowsToCanvas(rows, true));
   for (const [key, rows] of Object.entries({ ...bigIconDefs, ...orchardBigIcons })) addCanvas(scene, key, rowsToCanvas(rows, true));
   for (const [key, rows] of Object.entries({ ...miniDefs, ...orchardMinis })) addCanvas(scene, key, rowsToCanvas(rows, false));
   const growing = ['radish', 'carrot', 'tomato', 'sunflower', 'lettuce', 'strawberry', 'corn', 'pumpkin', 'appleTree', 'bananaTree'];

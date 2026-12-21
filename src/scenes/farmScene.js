@@ -15,6 +15,7 @@ import {
 } from '../model/gameState.js';
 import { plantPlot, waterPlot, harvestPlot } from '../model/plotModel.js';
 import { resolveAction } from '../model/actionResolver.js';
+import { checkAchievements, nextGoal } from '../model/achievements.js';
 import { angleDelta, isAtBase } from '../model/planetLayout.js';
 import { Farmer } from '../entities/farmer.js';
 import { buildRobots } from '../entities/robot.js';
@@ -38,6 +39,11 @@ export class FarmScene extends Phaser.Scene {
     this.ctx = this.registry.get('ctx');
     this.state = this.ctx.state;
     this.bus = this.ctx.bus;
+    // la escena se reusa al cambiar de partida: arranca limpia
+    this.views = null;
+    this.surface = null;
+    this.planetView = null;
+    this.traveling = false;
     this.starfield = new Starfield(this);
     this.weatherTint = this.add.rectangle(0, 0, 8, 8, 0xc98a4e, 0).setOrigin(0).setDepth(12);
     this.rainTimer = 0;
@@ -134,7 +140,17 @@ export class FarmScene extends Phaser.Scene {
     on('cmd:selectCrop', (id) => this.selectCrop(id));
     on('cmd:worldTap', (x, y) => this.worldTap(x, y));
     on('cmd:travel', (id) => this.travel(id));
-    on('shop:sold', () => this.tutorial.notify('sell'));
+    on('cmd:toTitle', () => {
+      this.save();
+      this.ctx.menuOpen = false;
+      this.ctx.music.stop();
+      this.scene.stop('hud');
+      this.scene.start('title');
+    });
+    on('shop:sold', () => {
+      this.tutorial.notify('sell');
+      this.checkGoals();
+    });
     on('shop:bought', () => {
       this.tutorial.notify('buy');
       this.syncBots();
@@ -232,6 +248,7 @@ export class FarmScene extends Phaser.Scene {
       case 'plant':
         if (plantPlot(plot, action.cropId, action.slot)) {
           this.state.seeds[action.cropId] -= 1;
+          this.countPlanted(action.cropId);
           this.state.selectedCrop = action.cropId;
           this.farmer.act();
           this.surface.effectAt(angle, 'plant');
@@ -244,6 +261,7 @@ export class FarmScene extends Phaser.Scene {
       case 'water':
         waterPlot(plot);
         this.state.water -= 1;
+        this.state.stats.watered += 1;
         this.farmer.act();
         this.surface.effectAt(angle, 'water');
         this.ctx.sfx.play('water');
@@ -281,7 +299,22 @@ export class FarmScene extends Phaser.Scene {
       default:
         break;
     }
+    this.checkGoals();
     this.save();
+  }
+
+  countPlanted(cropId) {
+    this.state.stats.planted += 1;
+    if (crops[cropId].slot === 'tree') this.state.stats.treesPlanted += 1;
+  }
+
+  // Logros nuevos: aviso, sonido y la proxima meta
+  checkGoals() {
+    const fresh = checkAchievements(this.state);
+    if (!fresh.length) return;
+    fresh.forEach((item, i) => this.time.delayedCall(i * 1600, () => this.bus.emit('achievement', item)));
+    const next = nextGoal(this.state);
+    if (next) this.time.delayedCall(fresh.length * 1600 + 400, () => this.bus.emit('toast', 'Próxima meta: ' + next.text));
   }
 
   refillWater(quiet = false) {
@@ -356,7 +389,11 @@ export class FarmScene extends Phaser.Scene {
     const angle = this.layoutData.plots[done.index].angle;
     const near = this.surface.isNear(angle, this.camAngle) && this.views.mode === 'surface';
     const sounds = { water: 'water', plant: 'plant', revive: 'grow', tend: 'grow', harvest: 'harvest' };
-    if (done.kind === 'plant') this.surface.effectAt(angle, 'plant');
+    if (done.kind === 'plant') {
+      this.surface.effectAt(angle, 'plant');
+      this.countPlanted(done.cropId);
+    }
+    if (done.kind === 'water') this.state.stats.watered += 1;
     if (done.kind === 'revive' || done.kind === 'tend') this.surface.effectAt(angle, 'grow');
     if (done.kind === 'harvest') this.surface.effectAt(angle, 'harvest');
     if (done.kind === 'plant') this.bus.emit('selection', this.state.selectedCrop);
@@ -443,6 +480,7 @@ export class FarmScene extends Phaser.Scene {
     if (this.saveTimer > 4) {
       this.saveTimer = 0;
       this.checkUnlocks();
+      this.checkGoals();
       this.save();
     }
   }

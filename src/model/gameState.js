@@ -7,6 +7,10 @@ import { saveKey, offlineCapSeconds } from '../config/constants.js';
 import { buildLayout } from './planetLayout.js';
 import { emptyPlot, updatePlot } from './plotModel.js';
 import { createWeather, updateWeather, weatherEffects } from './weather.js';
+import { useGalaxy, newGalaxySeed } from './galaxyGen.js';
+
+export const slotCount = 3;
+const slotKey = (slot) => saveKey + '.slot' + slot;
 
 const layoutCache = {};
 
@@ -15,9 +19,20 @@ export function getLayout(planetId) {
   return layoutCache[planetId];
 }
 
-export function createState() {
+// Carga la galaxia de la partida (Brote + planetas al azar) y olvida los mapas de la anterior
+export function applyGalaxy(seed) {
+  useGalaxy(seed);
+  for (const id of Object.keys(layoutCache)) delete layoutCache[id];
+}
+
+export function createState(options = {}) {
+  const galaxySeed = options.galaxySeed ?? newGalaxySeed();
+  applyGalaxy(galaxySeed);
   const state = {
     version: 1,
+    slot: options.slot || 1,
+    galaxySeed,
+    achievements: [],
     money: startState.money,
     canCapacity: startState.canCapacity,
     water: startState.canCapacity,
@@ -30,7 +45,7 @@ export function createState() {
     planets: {},
     tutorialStep: 0,
     introSeen: false,
-    stats: { harvested: 0, earned: 0 },
+    stats: { harvested: 0, earned: 0, planted: 0, treesPlanted: 0, watered: 0, robots: 0, rains: 0, bestLife: 0 },
     savedAt: Date.now(),
   };
   ensurePlanet(state, 'brote');
@@ -124,6 +139,7 @@ export function buyItem(state, itemId) {
   } else if (item.robot) {
     if (planet.robots[item.robot] >= item.maxPerPlanet) return 'max';
     planet.robots[item.robot] += 1;
+    state.stats.robots += 1;
   } else if (itemId === 'fuel') {
     state.fuel += 1;
   }
@@ -147,7 +163,10 @@ export function firstSeedAvailable(state) {
 export function updateWorld(state, dt) {
   const events = [];
   for (const [planetId, planetState] of Object.entries(state.planets)) {
-    for (const ev of updateWeather(planetState.weather, planetId, dt)) events.push({ kind: 'weather', type: ev.type, weather: ev.kind, planetId });
+    for (const ev of updateWeather(planetState.weather, planetId, dt)) {
+      if (ev.type === 'start' && ev.kind === 'rain' && planetId === state.currentPlanet) state.stats.rains += 1;
+      events.push({ kind: 'weather', type: ev.type, weather: ev.kind, planetId });
+    }
     const effects = weatherEffects(planetState.weather);
     const dryness = planets[planetId].dryness * effects.dryMultiplier;
     planetState.plots.forEach((plot, index) => {
@@ -164,22 +183,62 @@ export function simulateOffline(state, seconds) {
   return total;
 }
 
+// Lo que muestra la pantalla de partidas sin tener que cargar la galaxia
+function slotSummary(state) {
+  return {
+    planet: planets[state.currentPlanet] ? planets[state.currentPlanet].name : 'Brote',
+    life: Math.round(planetLife(currentPlanetState(state)) * 100),
+    money: state.money,
+    planets: state.visited.length,
+    achievements: (state.achievements || []).length,
+  };
+}
+
 export function saveState(state, storage = globalThis.localStorage) {
   try {
     state.savedAt = Date.now();
-    storage.setItem(saveKey, JSON.stringify(state));
+    state.summary = slotSummary(state);
+    storage.setItem(slotKey(state.slot || 1), JSON.stringify(state));
     return true;
   } catch (error) {
     return false;
   }
 }
 
-export function loadState(storage = globalThis.localStorage) {
+function readRaw(slot, storage) {
+  const raw = storage.getItem(slotKey(slot));
+  // La partida de antes de las ranuras pasa a la ranura 1
+  if (!raw && slot === 1) return storage.getItem(saveKey);
+  return raw;
+}
+
+// Resumen de las 3 ranuras: null si esta vacia
+export function listSlots(storage = globalThis.localStorage) {
+  const slots = [];
+  for (let slot = 1; slot <= slotCount; slot += 1) {
+    let info = null;
+    try {
+      const state = JSON.parse(readRaw(slot, storage) || 'null');
+      if (state && state.version === 1) info = { slot, savedAt: state.savedAt, ...(state.summary || { planet: 'Brote', life: 0, money: state.money, planets: (state.visited || []).length, achievements: 0 }) };
+    } catch (error) {
+      info = null;
+    }
+    slots.push(info);
+  }
+  return slots;
+}
+
+export function loadState(slot = 1, storage = globalThis.localStorage) {
   try {
-    const raw = storage.getItem(saveKey);
+    const raw = readRaw(slot, storage);
     if (!raw) return null;
     const state = JSON.parse(raw);
     if (!state || state.version !== 1) return null;
+    state.slot = slot;
+    if (state.galaxySeed === undefined) state.galaxySeed = 'legacy'; // partidas viejas: Duna y Bruma fijos
+    applyGalaxy(state.galaxySeed);
+    state.achievements = state.achievements || [];
+    state.stats = { planted: 0, treesPlanted: 0, watered: 0, robots: 0, rains: 0, bestLife: 0, ...state.stats };
     Object.keys(state.planets).forEach((id) => {
       if (!planets[id]) delete state.planets[id];
       else ensurePlanet(state, id);
@@ -191,9 +250,10 @@ export function loadState(storage = globalThis.localStorage) {
   }
 }
 
-export function clearSave(storage = globalThis.localStorage) {
+export function clearSave(slot = 1, storage = globalThis.localStorage) {
   try {
-    storage.removeItem(saveKey);
+    storage.removeItem(slotKey(slot));
+    if (slot === 1) storage.removeItem(saveKey);
   } catch (error) {
     // sin almacenamiento
   }

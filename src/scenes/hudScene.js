@@ -8,6 +8,8 @@ import { SeedDrawer } from '../ui/seedDrawer.js';
 import { TouchControls } from '../ui/touchControls.js';
 import { Notices } from '../ui/notices.js';
 import { TravelDialog } from '../ui/travelDialog.js';
+import { GoalsPanel } from '../ui/goalsPanel.js';
+import { haptics } from '../systems/haptics.js';
 
 export class HudScene extends Phaser.Scene {
   constructor() {
@@ -40,20 +42,31 @@ export class HudScene extends Phaser.Scene {
       dark: uiColors.panel,
       onPress: () => this.toggleSound(),
     });
+    this.goalsBtn = new PixelButton(this, {
+      width: 20,
+      height: 19,
+      icon: 'icon_trophy',
+      fill: uiColors.panelLight,
+      dark: uiColors.panel,
+      onPress: () => this.goals.toggle(),
+    });
     this.modeText = makeText(this, 0, 0, '', { color: palette.u });
-    this.keyHint = makeText(this, 0, 0, 'A/D mover\nW saltar\nESPACIO usar\nTAB vista\nF semillas', { color: palette.S, shadow: false, lineSpacing: 3 });
+    this.keyHint = makeText(this, 0, 0, 'A/D mover\nW saltar\nESPACIO usar\nTAB vista\nF semillas\nL logros', { color: palette.S, shadow: false, lineSpacing: 3 });
 
     this.drawer = new SeedDrawer(this, this.ctx);
     this.controls = new TouchControls(this, this.ctx);
     this.notices = new Notices(this, this.ctx);
     this.shipMenu = new ShipMenu(this, this.ctx);
     this.travelDialog = new TravelDialog(this, this.ctx);
+    this.goals = new GoalsPanel(this, this.ctx);
 
     this.bindBus();
     this.input.on('pointerdown', (pointer, over) => this.onPointer(pointer, over));
     this.input.keyboard.on('keydown', (event) => {
       this.shipMenu.handleKey(event.code);
       this.travelDialog.handleKey(event.code);
+      if (this.goals.isOpen()) this.goals.handleKey(event.code);
+      else if (event.code === 'KeyL') this.goals.toggle();
       if (event.code === 'KeyF' && !this.ctx.menuOpen) this.drawer.toggle();
     });
     this.scale.on('resize', this.layout, this);
@@ -76,6 +89,7 @@ export class HudScene extends Phaser.Scene {
     on('mode', (mode) => this.setMode(mode));
     on('shop:bought', () => this.drawer.refresh());
     on('unlock', () => this.drawer.refresh());
+    on('achievement', (item) => this.celebrate(item));
   }
 
   onPointer(pointer, over) {
@@ -85,6 +99,18 @@ export class HudScene extends Phaser.Scene {
     if (over.length || this.ctx.menuOpen) return;
     if (this.drawer.contains(pointer.x, pointer.y) || this.controls.contains(pointer.x, pointer.y)) return;
     this.bus.emit('cmd:worldTap', pointer.x, pointer.y);
+  }
+
+  // Logro conseguido: cartel dorado, sonido, vibracion y monedas que vuelan al contador
+  celebrate(item) {
+    this.ctx.sfx.play('unlock');
+    this.ctx.sfx.play('coin');
+    haptics.play('unlock');
+    this.bus.emit('unlock', '¡Logro! ' + item.name + '  +$' + item.reward);
+    this.bus.emit('coinBurst', item.reward, false);
+    if (this.goals.isOpen()) this.goals.build();
+    this.tweens.add({ targets: this.goalsBtn.container, y: '-=3', duration: 120, yoyo: true, repeat: 2 });
+    this.refreshStats();
   }
 
   toggleSound() {
@@ -126,6 +152,7 @@ export class HudScene extends Phaser.Scene {
     this.zoomInBtn.setPosition(width - 24, 3);
     this.zoomOutBtn.setPosition(width - 46, 3);
     this.soundBtn.setPosition(width - 68, 3);
+    this.goalsBtn.setPosition(width - 90, 3);
     this.modeText.setPosition(width - 4 - this.modeText.width, 25);
     // vida del planeta
     const lifeW = portrait ? width - 8 : 118;
@@ -139,7 +166,7 @@ export class HudScene extends Phaser.Scene {
     this.weatherText.setPosition(lifeX + 14, lifeY + 27);
     this.drawer.layout(width, height, this.controls.reservedBottom());
     this.controls.layout(width, height);
-    this.keyHint.setPosition(5, height - 58).setVisible(!portrait && !this.controls.touchMode);
+    this.keyHint.setPosition(5, height - 69).setVisible(!portrait && !this.controls.touchMode);
     this.notices.layout(width, height, portrait ? 76 : 48);
     this.lifeDrawn = false;
   }

@@ -9,6 +9,7 @@ import { isRipe, isThirsty } from '../model/plotModel.js';
 import { WorldParticles } from './worldParticles.js';
 import { lifeSampler, lifeSignature } from './lifeField.js';
 import { SurfaceWeather } from './surfaceWeather.js';
+import { LifeCritters } from './lifeCritters.js';
 
 // Chispas que suelta cada robot mientras trabaja
 const botSparks = {
@@ -68,7 +69,9 @@ export class SurfaceRenderer {
     this.container.add([...this.thirstIcons, this.bubble]);
     this.particles = new WorldParticles(scene, this.container);
     this.weather = new SurfaceWeather(scene, this.container, this.radius, this.soils[0]);
+    this.critters = new LifeCritters(scene, this.container, this.radius, this.particles);
     this.lastStages = layout.plots.map(() => -1);
+    this.lifeTiers = layout.plots.map(() => -1);
   }
 
   place(image, angle, offset) {
@@ -87,10 +90,18 @@ export class SurfaceRenderer {
     this.planetImage.setTexture(this.planetKey).setOrigin(0.5);
     this.decor.forEach(({ def, image }) => {
       const life = sampler(def.angle);
+      const was = image.visible;
       if (def.kind === 'tuft') image.setVisible(life > 0.35);
       else if (def.kind === 'flowerDeco' || def.kind === 'flowerDecoB') image.setVisible(life > 0.6);
       else if (def.kind === 'crackDeco') image.setVisible(life < 0.25);
+      // pasto y flores nuevas brotan con un saltito y unas hojitas
+      if (!was && image.visible && this.painted && def.kind !== 'crackDeco') {
+        this.pop(image);
+        const p = polarToLocal(def.angle, this.radius + 3);
+        this.particles.burst(p.x, p.y, { color: def.kind === 'tuft' ? [0xb5e36a, 0x7cc65a] : [0xff9ab8, 0xffe98a, 0xb5e36a], count: 5, speed: 26, life: 0.6 });
+      }
     });
+    this.painted = true;
   }
 
   resize(width, height, zoom) {
@@ -136,6 +147,7 @@ export class SurfaceRenderer {
     this.syncFarmer(view.farmer, view.bubbleKey);
     this.syncBots(view.bots);
     this.particles.update(view.dt);
+    this.critters.update({ dt: view.dt, plots: view.plots, layout: this.layout, planetLife: view.planetLife, camAngle: view.camAngle, arc: this.visibleArc() });
     if (view.weather) this.weather.update({ ...view.weather, dt: view.dt, camAngle: view.camAngle, arc: this.visibleArc() });
 
     const rtW = this.rt.width;
@@ -167,7 +179,11 @@ export class SurfaceRenderer {
         if (this.lastStages[i] >= 0 || state.stage === 0) this.pop(image);
         this.lastStages[i] = state.stage;
       }
-      const sway = isRipe(state) ? Math.sin(this.time * 2.2 + i) * 0.06 : 0;
+      // viento suave en todo lo que crece (los arboles casi no se mueven) y un poco mas en lo maduro
+      const tree = plot.slot === 'tree';
+      const wind = state.stage > 0 ? Math.sin(this.time * 1.6 + plot.angle * 9) * (tree ? 0.015 : 0.045) : 0;
+      const sway = wind + (isRipe(state) && !tree ? Math.sin(this.time * 2.2 + i) * 0.05 : 0);
+      this.bloom(i, plot, state);
       const droop = state.wilted ? 0.18 * (i % 2 ? 1 : -1) : 0;
       image.setRotation(plot.angle + sway + droop);
       if (isRipe(state) && Math.random() < 0.02) {
@@ -181,6 +197,16 @@ export class SurfaceRenderer {
         icon.setPosition(p.x, p.y).setRotation(plot.angle).setTexture(state.wilted ? 'icon_dropEmpty' : 'icon_drop');
       }
     });
+  }
+
+  // Cuando una parcela pasa un escalon de vida, suelta petalos: se nota que el suelo revive
+  bloom(i, plot, state) {
+    const tier = Math.floor(state.life * 3);
+    if (this.lifeTiers[i] >= 0 && tier > this.lifeTiers[i]) {
+      const p = polarToLocal(plot.angle, this.radius + 8);
+      this.particles.burst(p.x, p.y, { key: 'px2', color: [0xff9ab8, 0xffe98a, 0xf4f1e8, 0xb5e36a], count: 10, speed: 34, gravity: 30, life: 1.1, spread: 2.4 });
+    }
+    this.lifeTiers[i] = tier;
   }
 
   pop(image) {
@@ -262,6 +288,7 @@ export class SurfaceRenderer {
   }
 
   destroy() {
+    this.critters.destroy();
     this.container.destroy();
     this.rt.destroy();
   }
