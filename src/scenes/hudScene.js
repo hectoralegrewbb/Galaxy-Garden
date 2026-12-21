@@ -1,0 +1,192 @@
+// Interfaz encima del juego: plata, agua, cosecha, vida del planeta, zoom, semillas, controles y avisos.
+import { planets } from '../config/planets.js';
+import { palette } from '../art/palette.js';
+import { basketCount, planetLife, currentPlanetState } from '../model/gameState.js';
+import { drawPanel, makeText, PixelButton, uiColors } from '../ui/pixelUi.js';
+import { ShipMenu } from '../ui/shipMenu.js';
+import { SeedDrawer } from '../ui/seedDrawer.js';
+import { TouchControls } from '../ui/touchControls.js';
+import { Notices } from '../ui/notices.js';
+import { TravelDialog } from '../ui/travelDialog.js';
+
+export class HudScene extends Phaser.Scene {
+  constructor() {
+    super('hud');
+  }
+
+  create() {
+    this.ctx = this.registry.get('ctx');
+    this.state = this.ctx.state;
+    this.bus = this.ctx.bus;
+    this.statsGraphics = this.add.graphics();
+    this.moneyIcon = this.add.image(0, 0, 'icon_coin');
+    this.moneyText = makeText(this, 0, 0, '', { color: palette.Y });
+    this.basketIcon = this.add.image(0, 0, 'icon_basket');
+    this.basketText = makeText(this, 0, 0, '');
+    this.drops = Array.from({ length: 10 }, () => this.add.image(0, 0, 'icon_drop'));
+    this.lifeGraphics = this.add.graphics();
+    this.planetName = makeText(this, 0, 0, '', { color: palette.w });
+    this.lifeText = makeText(this, 0, 0, '', { color: palette.l });
+    this.leaf = this.add.image(0, 0, 'icon_leaf');
+    this.zoomOutBtn = new PixelButton(this, { width: 20, height: 19, text: '-', onPress: () => this.bus.emit('cmd:zoom', 1) });
+    this.zoomInBtn = new PixelButton(this, { width: 20, height: 19, text: '+', onPress: () => this.bus.emit('cmd:zoom', -1) });
+    this.soundBtn = new PixelButton(this, {
+      width: 20,
+      height: 19,
+      icon: this.ctx.sfx.enabled ? 'icon_soundOn' : 'icon_soundOff',
+      fill: uiColors.panelLight,
+      dark: uiColors.panel,
+      onPress: () => this.toggleSound(),
+    });
+    this.modeText = makeText(this, 0, 0, '', { color: palette.u });
+    this.keyHint = makeText(this, 0, 0, 'A/D mover  W saltar  ESPACIO acción  TAB vista', { color: palette.S, shadow: false });
+
+    this.drawer = new SeedDrawer(this, this.ctx);
+    this.controls = new TouchControls(this, this.ctx);
+    this.notices = new Notices(this, this.ctx);
+    this.shipMenu = new ShipMenu(this, this.ctx);
+    this.travelDialog = new TravelDialog(this, this.ctx);
+
+    this.bindBus();
+    this.input.on('pointerdown', (pointer, over) => this.onPointer(pointer, over));
+    this.scale.on('resize', this.layout, this);
+    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
+    this.layout();
+    this.refreshStats();
+    this.setMode('surface');
+  }
+
+  bindBus() {
+    const on = (name, fn) => {
+      this.bus.on(name, fn, this);
+      this.events.once('shutdown', () => this.bus.off(name, fn, this));
+    };
+    on('openShip', () => this.shipMenu.open());
+    on('askTravel', (id) => this.travelDialog.open(id));
+    on('selection', () => this.drawer.refresh());
+    on('money', () => this.refreshStats());
+    on('mode', (mode) => this.setMode(mode));
+    on('shop:bought', () => this.drawer.refresh());
+  }
+
+  onPointer(pointer, over) {
+    if (!this.controls.touchMode && pointer.wasTouch) this.controls.setTouchMode(true);
+    this.ctx.sfx.unlock();
+    this.ctx.music.start();
+    if (over.length || this.ctx.menuOpen) return;
+    if (this.drawer.contains(pointer.x, pointer.y) || this.controls.contains(pointer.x, pointer.y)) return;
+    this.bus.emit('cmd:worldTap', pointer.x, pointer.y);
+  }
+
+  toggleSound() {
+    const on = this.ctx.sfx.toggle();
+    this.soundBtn.setIcon(on ? 'icon_soundOn' : 'icon_soundOff');
+    if (on) {
+      this.ctx.music.start();
+      this.ctx.sfx.play('click');
+    } else {
+      this.ctx.music.stop();
+    }
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    const names = { surface: 'SUPERFICIE', planet: 'PLANETA', galaxy: 'GALAXIA' };
+    this.modeText.setText(names[mode] || '');
+    this.modeText.setX(this.width - 4 - this.modeText.width);
+    if (mode === 'galaxy') this.bus.emit('toast', 'Tocá un planeta para viajar');
+  }
+
+  layout() {
+    const { width, height } = this.scale.gameSize;
+    this.width = width;
+    this.height = height;
+    const portrait = height > width;
+    // estadisticas arriba a la izquierda
+    const g = this.statsGraphics;
+    g.clear();
+    drawPanel(g, 3, 3, 92, 31, uiColors.panel, { light: uiColors.panelLight });
+    this.moneyIcon.setPosition(11, 11);
+    this.moneyText.setPosition(18, 7);
+    this.basketIcon.setPosition(68, 11);
+    this.basketText.setPosition(75, 7);
+    this.drops.forEach((d, i) => d.setPosition(10 + i * 8, 26));
+    // botones arriba a la derecha
+    this.zoomInBtn.setPosition(width - 24, 3);
+    this.zoomOutBtn.setPosition(width - 46, 3);
+    this.soundBtn.setPosition(width - 68, 3);
+    this.modeText.setPosition(width - 4 - this.modeText.width, 25);
+    // vida del planeta
+    const lifeW = portrait ? width - 8 : 118;
+    const lifeX = portrait ? 4 : Math.round((width - lifeW) / 2);
+    const lifeY = portrait ? 37 : 4;
+    this.lifeBox = { x: lifeX, y: lifeY, w: lifeW };
+    this.planetName.setPosition(lifeX + 4, lifeY + 3);
+    this.leaf.setPosition(lifeX + 6, lifeY + 18);
+    this.lifeText.setPosition(lifeX + lifeW - 30, lifeY + 14);
+    this.drawer.layout(width, height, this.controls.reservedBottom());
+    this.controls.layout(width, height);
+    this.keyHint.setPosition(4, height - 11).setVisible(!portrait && !this.controls.touchMode && width >= 380);
+    this.notices.layout(width, height, portrait ? 62 : 40);
+    this.lifeDrawn = false;
+  }
+
+  refreshStats() {
+    const s = this.state;
+    this.moneyText.setText(String(s.money));
+    this.basketText.setText(String(basketCount(s)));
+    this.drops.forEach((d, i) => {
+      d.setVisible(i < s.canCapacity);
+      d.setTexture(i < s.water ? 'icon_drop' : 'icon_dropEmpty');
+    });
+  }
+
+  drawLife(life) {
+    const { x, y, w } = this.lifeBox;
+    const g = this.lifeGraphics;
+    g.clear();
+    drawPanel(g, x, y, w, 25, uiColors.panel, { light: uiColors.panelLight });
+    const barX = x + 14;
+    const barW = w - 50;
+    g.fillStyle(uiColors.border, 1);
+    g.fillRect(barX, y + 15, barW, 6);
+    g.fillStyle(0x4a3f7a, 1);
+    g.fillRect(barX + 1, y + 16, barW - 2, 4);
+    g.fillStyle(uiColors.green, 1);
+    g.fillRect(barX + 1, y + 16, Math.round((barW - 2) * life), 4);
+    g.fillStyle(0xb5e36a, 1);
+    g.fillRect(barX + 1, y + 16, Math.round((barW - 2) * life), 1);
+  }
+
+  update(time, deltaMs) {
+    const dt = deltaMs / 1000;
+    const s = this.state;
+    const frame = this.ctx.frame;
+    const life = frame ? frame.life : planetLife(currentPlanetState(s));
+    const name = planets[s.currentPlanet].name.toUpperCase();
+    if (this.planetName.text !== name) this.planetName.setText(name);
+    const pct = Math.round(life * 100) + '%';
+    if (this.lifeText.text !== pct || !this.lifeDrawn) {
+      this.lifeText.setText(pct);
+      this.drawLife(life);
+      this.lifeDrawn = true;
+    }
+    this.refreshStatsLight();
+    this.controls.update(frame, this.mode === 'galaxy');
+    this.zoomOutBtn.setEnabled(this.mode !== 'galaxy');
+    this.zoomInBtn.setEnabled(this.mode !== 'surface');
+    this.drawer.container.setVisible(this.mode !== 'galaxy');
+    this.notices.update(dt);
+  }
+
+  refreshStatsLight() {
+    const s = this.state;
+    const key = s.money + ':' + s.water + ':' + s.canCapacity + ':' + basketCount(s) + ':' + s.selectedCrop + ':' + JSON.stringify(s.seeds);
+    if (key === this.lastStatsKey) return;
+    const seedsChanged = this.lastSeeds !== JSON.stringify(s.seeds) + s.selectedCrop;
+    this.lastSeeds = JSON.stringify(s.seeds) + s.selectedCrop;
+    this.lastStatsKey = key;
+    this.refreshStats();
+    if (seedsChanged) this.drawer.refresh();
+  }
+}

@@ -1,0 +1,91 @@
+// Estado y reglas de una parcela. Sin Phaser, se puede probar con node.
+import { crops, care } from '../config/crops.js';
+
+export function emptyPlot() {
+  return { crop: null, stage: 0, progress: 0, moisture: 0, dryFor: 0, wilted: false, harvests: 0, life: 0 };
+}
+
+export function isRipe(plot) {
+  return Boolean(plot.crop) && plot.stage >= 3;
+}
+
+export function isThirsty(plot) {
+  return Boolean(plot.crop) && !isRipe(plot) && (plot.wilted || plot.moisture < care.thirstyBelow);
+}
+
+export function needsWater(plot) {
+  return Boolean(plot.crop) && !isRipe(plot) && (plot.wilted || plot.moisture < care.waterBelow);
+}
+
+// Avanza el tiempo. Devuelve la lista de cosas que pasaron (para efectos y sonidos).
+export function updatePlot(plot, dt, dryness = 1) {
+  const events = [];
+  if (plot.moisture > 0) {
+    plot.moisture = Math.max(0, plot.moisture - care.dryPerSecond * dryness * dt);
+    plot.dryFor = 0;
+  } else if (plot.crop) {
+    plot.dryFor += dt;
+    if (!plot.wilted && plot.dryFor >= care.wiltAfter && !isRipe(plot)) {
+      plot.wilted = true;
+      events.push('wilted');
+    }
+  }
+  if (!plot.crop || isRipe(plot) || plot.wilted || plot.moisture <= 0) return events;
+
+  const crop = crops[plot.crop];
+  plot.progress += dt;
+  plot.life = Math.min(1, plot.life + care.lifeWhileGrowing * dt);
+  const needed = crop.stageTimes[plot.stage];
+  if (plot.progress >= needed) {
+    plot.progress -= needed;
+    plot.stage += 1;
+    events.push(plot.stage >= 3 ? 'ripe' : 'grew');
+    if (plot.stage >= 3) plot.progress = 0;
+  }
+  return events;
+}
+
+export function plantPlot(plot, cropId) {
+  if (plot.crop || !crops[cropId]) return false;
+  plot.crop = cropId;
+  plot.stage = 0;
+  plot.progress = 0;
+  plot.harvests = 0;
+  plot.wilted = false;
+  plot.dryFor = 0;
+  return true;
+}
+
+export function waterPlot(plot) {
+  const wasWilted = plot.wilted;
+  plot.moisture = 1;
+  plot.dryFor = 0;
+  plot.wilted = false;
+  return { revived: wasWilted };
+}
+
+// Cosecha: devuelve { cropId, amount } o null
+export function harvestPlot(plot) {
+  if (!isRipe(plot)) return null;
+  const crop = crops[plot.crop];
+  const result = { cropId: crop.id, amount: crop.yield };
+  plot.life = Math.min(1, plot.life + crop.lifeGain);
+  plot.harvests += 1;
+  const regrow = crop.regrow;
+  if (regrow && plot.harvests < regrow.harvests) {
+    plot.stage = regrow.toStage;
+    plot.progress = 0;
+  } else {
+    plot.crop = null;
+    plot.stage = 0;
+    plot.progress = 0;
+    plot.harvests = 0;
+  }
+  return result;
+}
+
+// 0..1 de cuanto le falta a la etapa actual (para barras y brillos)
+export function stageProgress(plot) {
+  if (!plot.crop || isRipe(plot)) return 1;
+  return Math.min(1, plot.progress / crops[plot.crop].stageTimes[plot.stage]);
+}

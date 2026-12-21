@@ -1,0 +1,140 @@
+// Vista galaxia: los planetas como un mapa, unidos por rutas punteadas.
+import { planets, planetOrder } from '../config/planets.js';
+import { paintPlanet } from '../art/planetPainter.js';
+import { fontFamily } from '../config/constants.js';
+import { palette } from '../art/palette.js';
+
+// Posiciones normalizadas (0..1) en la pantalla, apaisada y vertical
+const spots = {
+  landscape: { brote: [0.24, 0.6], duna: [0.52, 0.34], bruma: [0.78, 0.62] },
+  portrait: { brote: [0.36, 0.72], duna: [0.66, 0.48], bruma: [0.38, 0.25] },
+};
+const routes = [
+  ['brote', 'duna'],
+  ['duna', 'bruma'],
+];
+
+export class GalaxyRenderer {
+  constructor(scene) {
+    this.scene = scene;
+    this.container = scene.add.container(0, 0).setDepth(10);
+    this.routeGraphics = scene.add.graphics();
+    this.container.add(this.routeGraphics);
+    this.nodes = {};
+    for (const id of planetOrder) {
+      const image = scene.add.image(0, 0, '__DEFAULT');
+      const label = scene.add
+        .text(0, 0, planets[id].name.toUpperCase(), { fontFamily, fontSize: '8px', color: palette.w })
+        .setOrigin(0.5, 0)
+        .setShadow(1, 1, palette.k, 0, false, true);
+      const sub = scene.add.text(0, 0, '', { fontFamily, fontSize: '8px', color: palette.g }).setOrigin(0.5, 0);
+      this.container.add([image, label, sub]);
+      this.nodes[id] = { image, label, sub, x: 0, y: 0, size: 10 + planetOrder.indexOf(id) * 4, signature: '' };
+    }
+    this.marker = scene.add.image(0, 0, 'miniShip').setOrigin(0.5, 1);
+    this.container.add(this.marker);
+    this.time = 0;
+  }
+
+  resize(width, height) {
+    const map = width >= height ? spots.landscape : spots.portrait;
+    this.width = width;
+    this.height = height;
+    const top = 28;
+    const usable = height - top - 44;
+    this.container.setPosition(Math.round(width / 2), Math.round(height / 2));
+    for (const id of planetOrder) {
+      const node = this.nodes[id];
+      node.x = Math.round(map[id][0] * width - width / 2);
+      node.y = Math.round(top + map[id][1] * usable - height / 2);
+      node.image.setPosition(node.x, node.y);
+      node.label.setPosition(node.x, node.y + node.size + 8);
+      node.sub.setPosition(node.x, node.y + node.size + 18);
+    }
+    this.drawRoutes();
+  }
+
+  drawRoutes() {
+    const g = this.routeGraphics;
+    g.clear();
+    const dots = (a, b, color) => {
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const steps = Math.floor(length / 6);
+      g.fillStyle(color, 1);
+      for (let i = 1; i < steps; i += 1) {
+        const t = i / steps;
+        g.fillRect(Math.round(a.x + (b.x - a.x) * t) - 1, Math.round(a.y + (b.y - a.y) * t) - 1, 2, 2);
+      }
+    };
+    for (const [from, to] of routes) dots(this.nodes[from], this.nodes[to], 0x8c7fc0);
+    // ruta que se pierde a planetas que todavia no existen
+    const last = this.nodes.bruma;
+    const away = this.width >= this.height ? { x: last.x + 120, y: last.y + 70 } : { x: last.x - 100, y: last.y - 80 };
+    dots(last, away, 0x4a3f7a);
+  }
+
+  // info: { lifeByPlanet: {id: 0..1}, current, visited, dt }
+  update(info) {
+    this.time += info.dt;
+    for (const id of planetOrder) {
+      const node = this.nodes[id];
+      const life = info.lifeByPlanet[id] ?? 0;
+      const sig = Math.round(life * 20) + ':' + node.size;
+      if (sig !== node.signature) {
+        node.signature = sig;
+        const key = 'planetGalaxy_' + id;
+        const canvas = paintPlanet(node.size, () => life, {
+          dryTop: planets[id].dryTop,
+          band: 2,
+          atmosphere: Math.min(1, life * 1.6),
+          atmosphereThickness: 4,
+          buckets: 32,
+        });
+        if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+        this.scene.textures.addCanvas(key, canvas);
+        node.image.setTexture(key);
+      }
+      const visited = info.visited.includes(id);
+      node.image.setRotation(this.time * 0.15 * (id === 'duna' ? -1 : 1));
+      node.image.setAlpha(visited || id === info.current ? 1 : 0.75);
+      node.sub.setText(visited ? Math.round(life * 100) + '%' : 'sin visitar');
+      node.sub.setColor(visited ? palette.g : palette.s);
+    }
+    const here = this.nodes[info.current];
+    if (!this.traveling) this.marker.setPosition(here.x, here.y - here.size - 3 + Math.sin(this.time * 4) * 1.5).setRotation(0);
+  }
+
+  hitTest(screenX, screenY) {
+    const x = screenX - this.container.x;
+    const y = screenY - this.container.y;
+    for (const id of planetOrder) {
+      const node = this.nodes[id];
+      if (Math.hypot(x - node.x, y - node.y) <= node.size + 14) return id;
+    }
+    return null;
+  }
+
+  // Animacion de la nave yendo de un planeta a otro
+  travel(from, to, onDone) {
+    const a = this.nodes[from];
+    const b = this.nodes[to];
+    this.traveling = true;
+    this.marker.setPosition(a.x, a.y - a.size - 3);
+    this.marker.setRotation(Math.atan2(b.x - a.x, -(b.y - a.y)));
+    this.scene.tweens.add({
+      targets: this.marker,
+      x: b.x,
+      y: b.y - b.size - 3,
+      duration: 1400,
+      ease: 'Sine.InOut',
+      onComplete: () => {
+        this.traveling = false;
+        onDone();
+      },
+    });
+  }
+
+  setVisible(visible) {
+    this.container.setVisible(visible);
+  }
+}

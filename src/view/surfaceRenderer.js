@@ -1,0 +1,233 @@
+// Vista de superficie: el planeta a escala 1 dibujado en una RenderTexture que se agranda x2/x3 entero.
+// Asi el planeta puede girar sin deformar los pixeles.
+import { crops } from '../config/crops.js';
+import { planets } from '../config/planets.js';
+import { surfaceAnchor } from '../config/constants.js';
+import { paintPlanet } from '../art/planetPainter.js';
+import { polarToLocal, angleDelta } from '../model/planetLayout.js';
+import { isRipe, isThirsty } from '../model/plotModel.js';
+import { WorldParticles } from './worldParticles.js';
+import { lifeSampler, lifeSignature } from './lifeField.js';
+
+const wiltTint = 0xc9a477;
+
+export class SurfaceRenderer {
+  constructor(scene, planetId, layout) {
+    this.scene = scene;
+    this.planetId = planetId;
+    this.layout = layout;
+    this.radius = layout.radius;
+    this.zoom = 2;
+    this.container = scene.make.container({ x: 0, y: 0 }, false);
+    this.rt = scene.add.renderTexture(0, 0, 8, 8).setOrigin(0.5);
+    this.rt.setDepth(10);
+    this.signature = '';
+    this.repaintCooldown = 0;
+    this.time = 0;
+
+    this.planetKey = 'planetClose_' + planetId;
+    this.planetImage = scene.make.image({ key: '__DEFAULT' }, false);
+    this.container.add(this.planetImage);
+
+    this.soils = layout.plots.map((plot) => this.place(scene.make.image({ key: 'soilDry' }, false).setOrigin(0.5, 0.4), plot.angle, -1));
+    this.decor = layout.decor.map((d) => {
+      const image = this.place(scene.make.image({ key: d.kind }, false).setOrigin(0.5, 1), d.angle, -1);
+      image.setFlipX(d.flip);
+      return { def: d, image };
+    });
+    this.structures = layout.structures.map((s) =>
+      this.place(scene.make.image({ key: s.kind }, false).setOrigin(0.5, 1), s.angle, s.kind === 'ship' ? -3 : -1),
+    );
+    this.cropImages = layout.plots.map((plot) => this.place(scene.make.image({ key: 'sprout' }, false).setOrigin(0.5, 1).setVisible(false), plot.angle, -2));
+    this.thirstIcons = layout.plots.map(() => scene.make.image({ key: 'icon_drop' }, false).setVisible(false));
+    this.botImages = [];
+    this.farmerImage = scene.make.image({ key: 'farmerIdle0' }, false).setOrigin(0.5, 1);
+    this.bubble = scene.make.image({ key: 'icon_hand' }, false).setVisible(false);
+    this.container.add([...this.thirstIcons, this.farmerImage, this.bubble]);
+    this.particles = new WorldParticles(scene, this.container);
+    this.lastStages = layout.plots.map(() => -1);
+  }
+
+  place(image, angle, offset) {
+    const p = polarToLocal(angle, this.radius + offset);
+    image.setPosition(p.x, p.y).setRotation(angle);
+    this.container.add(image);
+    return image;
+  }
+
+  repaint(plots, planetLife) {
+    const sampler = lifeSampler(this.layout, plots, planetLife);
+    const canvas = paintPlanet(this.radius, sampler, { dryTop: planets[this.planetId].dryTop, band: 7, atmosphere: Math.min(1, planetLife * 1.6), atmosphereThickness: 14 });
+    const textures = this.scene.textures;
+    if (textures.exists(this.planetKey)) textures.remove(this.planetKey);
+    textures.addCanvas(this.planetKey, canvas);
+    this.planetImage.setTexture(this.planetKey).setOrigin(0.5);
+    this.decor.forEach(({ def, image }) => {
+      const life = sampler(def.angle);
+      if (def.kind === 'tuft') image.setVisible(life > 0.35);
+      else if (def.kind === 'flowerDeco' || def.kind === 'flowerDecoB') image.setVisible(life > 0.6);
+      else if (def.kind === 'crackDeco') image.setVisible(life < 0.25);
+    });
+  }
+
+  resize(width, height, zoom) {
+    this.zoom = zoom;
+    this.width = width;
+    this.height = height;
+    const w = Math.ceil(width / zoom) + 2;
+    const h = Math.ceil(height / zoom) + 2;
+    this.rt.resize(w, h);
+    this.rt.setScale(zoom);
+    this.rt.setPosition(Math.round(width / 2), Math.round(height / 2));
+  }
+
+  setBots(count) {
+    while (this.botImages.length < count) {
+      const image = this.scene.make.image({ key: 'waterBot0' }, false);
+      this.container.addAt(image, this.container.getIndex(this.farmerImage));
+      this.botImages.push(image);
+    }
+  }
+
+  // view: { camAngle, farmer, plots, planetLife, bots, bubbleKey, dt }
+  update(view) {
+    this.time += view.dt;
+    this.repaintCooldown -= view.dt;
+    const sig = lifeSignature(view.plots, view.planetLife);
+    if (sig !== this.signature && this.repaintCooldown <= 0) {
+      this.signature = sig;
+      this.repaintCooldown = 0.4;
+      this.repaint(view.plots, view.planetLife);
+    }
+    this.syncPlots(view.plots);
+    this.syncFarmer(view.farmer, view.bubbleKey);
+    this.syncBots(view.bots);
+    this.particles.update(view.dt);
+
+    const rtW = this.rt.width;
+    const rtH = this.rt.height;
+    this.container.setRotation(-view.camAngle);
+    this.container.setPosition(Math.round(rtW / 2), Math.round(rtH * surfaceAnchor + this.radius));
+    this.rt.clear();
+    this.rt.draw(this.container, 0, 0);
+  }
+
+  syncPlots(plots) {
+    this.layout.plots.forEach((plot, i) => {
+      const state = plots[i];
+      this.soils[i].setTexture(state.moisture > 0.04 ? 'soilWet' : 'soilDry');
+      const image = this.cropImages[i];
+      const icon = this.thirstIcons[i];
+      if (!state.crop) {
+        image.setVisible(false);
+        icon.setVisible(false);
+        this.lastStages[i] = -1;
+        return;
+      }
+      const crop = crops[state.crop];
+      image.setVisible(true).setTexture(crop.sprites[state.stage]);
+      if (this.lastStages[i] !== state.stage) {
+        if (this.lastStages[i] >= 0 || state.stage === 0) this.pop(image);
+        this.lastStages[i] = state.stage;
+      }
+      const sway = isRipe(state) ? Math.sin(this.time * 2.2 + i) * 0.06 : 0;
+      const droop = state.wilted ? 0.18 * (i % 2 ? 1 : -1) : 0;
+      image.setRotation(plot.angle + sway + droop);
+      if (state.wilted) image.setTint(wiltTint);
+      else image.clearTint();
+      if (isRipe(state) && Math.random() < 0.02) {
+        const top = polarToLocal(plot.angle, this.radius + image.height * 0.7);
+        this.particles.burst(top.x, top.y, { color: [0xffe98a, 0xffffff], count: 1, speed: 12, gravity: -10, life: 0.7 });
+      }
+      const thirsty = isThirsty(state);
+      icon.setVisible(thirsty && (!state.wilted || Math.floor(this.time * 3) % 2 === 0));
+      if (thirsty) {
+        const p = polarToLocal(plot.angle, this.radius + image.height + 6 + Math.sin(this.time * 4 + i) * 1.5);
+        icon.setPosition(p.x, p.y).setRotation(plot.angle).setTexture(state.wilted ? 'icon_dropEmpty' : 'icon_drop');
+      }
+    });
+  }
+
+  pop(image) {
+    this.scene.tweens.killTweensOf(image);
+    image.setScale(1.25, 0.6);
+    this.scene.tweens.add({ targets: image, scaleX: 1, scaleY: 1, duration: 380, ease: 'Back.Out' });
+  }
+
+  syncFarmer(farmer, bubbleKey) {
+    const p = polarToLocal(farmer.angle, this.radius - 1 + farmer.height);
+    this.farmerImage.setTexture(farmer.frameKey()).setPosition(p.x, p.y).setRotation(farmer.angle).setFlipX(farmer.facing < 0);
+    if (bubbleKey && farmer.grounded) {
+      const b = polarToLocal(farmer.angle, this.radius + 25 + Math.sin(this.time * 5) * 1.2);
+      this.bubble.setVisible(true).setTexture(bubbleKey).setPosition(b.x, b.y).setRotation(farmer.angle);
+    } else {
+      this.bubble.setVisible(false);
+    }
+  }
+
+  syncBots(bots) {
+    this.setBots(bots.length);
+    bots.forEach((bot, i) => {
+      const image = this.botImages[i];
+      const p = polarToLocal(bot.angle, this.radius + bot.hover + bot.bob());
+      image.setTexture(Math.floor(bot.time * 6) % 2 ? 'waterBot1' : 'waterBot0').setPosition(p.x, p.y).setRotation(bot.angle);
+      image.setFlipX(bot.direction < 0);
+      if (bot.spraying > 0 && Math.random() < 0.5) {
+        const d = polarToLocal(bot.angle, this.radius + bot.hover - 6);
+        this.particles.burst(d.x, d.y, { color: [0x6cb6f0, 0xd8f2ff], count: 1, speed: 20, up: -1, life: 0.5 });
+      }
+    });
+  }
+
+  // Efectos en una parcela o en el granjero
+  effectAt(angle, kind) {
+    const p = polarToLocal(angle, this.radius + 2);
+    if (kind === 'plant') this.particles.burst(p.x, p.y, { color: [0x8a5a3a, 0xb9854f], count: 8, speed: 45 });
+    if (kind === 'water') {
+      const top = polarToLocal(angle, this.radius + 18);
+      this.particles.burst(top.x, top.y, { color: [0x6cb6f0, 0xd8f2ff, 0x3f7fd0], count: 12, speed: 30, up: -1, spread: 1.2, life: 0.55 });
+    }
+    if (kind === 'harvest') this.particles.burst(p.x, p.y, { key: 'px2', color: [0x7cc65a, 0xb5e36a, 0xffe98a], count: 12, speed: 70, life: 0.7 });
+    if (kind === 'grow') this.particles.burst(p.x, p.y, { color: [0xb5e36a, 0xffffff], count: 5, speed: 30, gravity: 20, life: 0.6 });
+    if (kind === 'land') this.particles.burst(p.x, p.y, { color: [0xcfc8d8], count: 4, speed: 25, spread: 3, life: 0.35 });
+    if (kind === 'refill') {
+      const top = polarToLocal(angle, this.radius + 12);
+      this.particles.burst(top.x, top.y, { color: [0x6cb6f0, 0xd8f2ff], count: 10, speed: 35, gravity: 30, life: 0.6 });
+    }
+  }
+
+  // De coordenadas locales del planeta a pixeles de pantalla (logicos)
+  worldToScreen(angle, distanceOffset = 0) {
+    const local = polarToLocal(angle, this.radius + distanceOffset);
+    const rot = this.container.rotation;
+    const rx = local.x * Math.cos(rot) - local.y * Math.sin(rot) + this.container.x;
+    const ry = local.x * Math.sin(rot) + local.y * Math.cos(rot) + this.container.y;
+    return {
+      x: this.rt.x - (this.rt.width * this.zoom) / 2 + rx * this.zoom,
+      y: this.rt.y - (this.rt.height * this.zoom) / 2 + ry * this.zoom,
+    };
+  }
+
+  screenToAngle(sx, sy, camAngle) {
+    const lx = (sx - (this.rt.x - (this.rt.width * this.zoom) / 2)) / this.zoom - this.container.x;
+    const ly = (sy - (this.rt.y - (this.rt.height * this.zoom) / 2)) / this.zoom - this.container.y;
+    return Math.atan2(lx, -ly) + camAngle;
+  }
+
+  visibleArc() {
+    return (this.rt.width / 2) / this.radius;
+  }
+
+  isNear(angle, camAngle) {
+    return Math.abs(angleDelta(camAngle, angle)) < this.visibleArc();
+  }
+
+  setVisible(visible) {
+    this.rt.setVisible(visible);
+  }
+
+  destroy() {
+    this.container.destroy();
+    this.rt.destroy();
+  }
+}

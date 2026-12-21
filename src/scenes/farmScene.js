@@ -1,0 +1,361 @@
+// Escena principal: el planeta, el granjero y las tres vistas. La interfaz vive en HudScene.
+import { planets } from '../config/planets.js';
+import { crops, cropOrder } from '../config/crops.js';
+import { shopItems } from '../config/shop.js';
+import {
+  getLayout,
+  currentPlanetState,
+  planetLife,
+  updateWorld,
+  addToBasket,
+  saveState,
+  travelTo,
+  isCropUnlocked,
+  isItemUnlocked,
+} from '../model/gameState.js';
+import { plantPlot, waterPlot, harvestPlot } from '../model/plotModel.js';
+import { resolveAction } from '../model/actionResolver.js';
+import { angleDelta, isAtBase } from '../model/planetLayout.js';
+import { Farmer } from '../entities/farmer.js';
+import { WaterBot } from '../entities/waterBot.js';
+import { SurfaceRenderer } from '../view/surfaceRenderer.js';
+import { PlanetViewRenderer } from '../view/planetViewRenderer.js';
+import { GalaxyRenderer } from '../view/galaxyRenderer.js';
+import { Starfield } from '../view/starfield.js';
+import { ViewController } from '../view/viewController.js';
+import { Tutorial } from '../systems/tutorial.js';
+import { haptics } from '../systems/haptics.js';
+import { closeZoomLevels } from '../config/constants.js';
+
+export class FarmScene extends Phaser.Scene {
+  constructor() {
+    super('farm');
+  }
+
+  create() {
+    this.ctx = this.registry.get('ctx');
+    this.state = this.ctx.state;
+    this.bus = this.ctx.bus;
+    this.starfield = new Starfield(this);
+    this.galaxy = new GalaxyRenderer(this);
+    this.camAngle = 0;
+    this.saveTimer = 0;
+    this.action = { kind: 'none' };
+    this.loadPlanet(this.state.currentPlanet);
+    this.unlockedKeys = this.currentUnlocks();
+    this.tutorial = new Tutorial(this.state, this.bus);
+    this.bindInput();
+    this.bindBus();
+    this.scale.on('resize', this.layout, this);
+    this.layout();
+    this.scene.launch('hud');
+    this.time.delayedCall(250, () => {
+      this.tutorial.show();
+      if (this.ctx.offlineSeconds > 20) this.bus.emit('toast', 'Mientras no estabas, tu granja siguió creciendo');
+    });
+    this.events.once('shutdown', () => this.teardown());
+  }
+
+  loadPlanet(planetId) {
+    if (this.surface) this.surface.destroy();
+    if (this.planetView) this.planetView.destroy();
+    this.layoutData = getLayout(planetId);
+    this.planetState = currentPlanetState(this.state);
+    this.farmer = new Farmer(this.planetState.farmerAngle || 0);
+    this.camAngle = this.farmer.angle;
+    this.bots = Array.from({ length: this.planetState.bots }, (_, i) => new WaterBot(i, this.layoutData.radius));
+    this.surface = new SurfaceRenderer(this, planetId, this.layoutData);
+    this.planetView = new PlanetViewRenderer(this, planetId, this.layoutData);
+    const wrap = (target, display) => ({ setVisible: (v) => target.setVisible(v), display: () => display });
+    const mode = this.views ? this.views.mode : 'surface';
+    this.views = new ViewController(this, {
+      surface: wrap(this.surface, this.surface.rt),
+      planet: wrap(this.planetView, this.planetView.container),
+      galaxy: wrap(this.galaxy, this.galaxy.container),
+    });
+    this.views.mode = mode;
+    this.views.apply();
+    if (this.scale) this.layout();
+  }
+
+  layout() {
+    const { width, height } = this.scale.gameSize;
+    this.width = width;
+    this.height = height;
+    this.surface.resize(width, height, closeZoomLevels[0]);
+    const fit = Math.min(width, height - 60) / 2 - 26;
+    this.planetView.resize(width, height, Math.min(fit, this.layoutData.radius * 0.75));
+    this.galaxy.resize(width, height);
+  }
+
+  bindInput() {
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,A,D,W,SPACE,E,Q,TAB,V,Z,X,ONE,TWO,THREE,FOUR,FIVE,ESC');
+    this.input.keyboard.addCapture('TAB,SPACE,UP,LEFT,RIGHT');
+    const k = this.keys;
+    k.SPACE.on('down', () => this.doAction());
+    k.E.on('down', () => this.doAction());
+    k.W.on('down', () => this.jump());
+    k.UP.on('down', () => this.jump());
+    k.Q.on('down', () => this.cycleCrop());
+    k.TAB.on('down', () => this.cycleView());
+    k.V.on('down', () => this.cycleView());
+    k.Z.on('down', () => this.zoom(-1));
+    k.X.on('down', () => this.zoom(1));
+    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'].forEach((name, i) => k[name].on('down', () => this.selectCrop(cropOrder[i])));
+    this.input.on('wheel', (pointer, over, dx, dy) => this.zoom(dy > 0 ? 1 : -1));
+  }
+
+  bindBus() {
+    const on = (name, fn) => {
+      this.bus.on(name, fn, this);
+      this.events.once('shutdown', () => this.bus.off(name, fn, this));
+    };
+    on('cmd:action', () => this.doAction());
+    on('cmd:jump', () => this.jump());
+    on('cmd:zoom', (dir) => this.zoom(dir));
+    on('cmd:selectCrop', (id) => this.selectCrop(id));
+    on('cmd:worldTap', (x, y) => this.worldTap(x, y));
+    on('cmd:travel', (id) => this.travel(id));
+    on('shop:sold', () => this.tutorial.notify('sell'));
+    on('shop:bought', () => {
+      this.tutorial.notify('buy');
+      this.syncBots();
+      this.save();
+    });
+  }
+
+  teardown() {
+    this.scale.off('resize', this.layout, this);
+  }
+
+  // ---- entrada ----
+
+  inputDirection() {
+    if (this.ctx.menuOpen || this.traveling) return 0;
+    const k = this.keys;
+    const c = this.ctx.controls;
+    let dir = 0;
+    if (k.LEFT.isDown || k.A.isDown || c.left) dir -= 1;
+    if (k.RIGHT.isDown || k.D.isDown || c.right) dir += 1;
+    return dir;
+  }
+
+  jump() {
+    if (this.ctx.menuOpen || this.views.mode === 'galaxy') return;
+    if (this.farmer.jump()) this.ctx.sfx.play('jump');
+  }
+
+  zoom(dir) {
+    if (this.ctx.menuOpen || this.traveling) return;
+    const ok = dir > 0 ? this.views.zoomOut() : this.views.zoomIn();
+    if (ok) {
+      this.ctx.sfx.play(dir > 0 ? 'zoomOut' : 'zoomIn');
+      haptics.play('zoom');
+      this.bus.emit('mode', this.views.mode);
+    }
+  }
+
+  cycleView() {
+    this.zoom(this.views.canZoomOut() ? 1 : -1);
+    if (this.views.mode === 'galaxy' && !this.views.busy) this.zoom(-1);
+  }
+
+  selectCrop(id) {
+    if (!crops[id]) return;
+    this.state.selectedCrop = id;
+    this.ctx.sfx.play('click');
+    this.bus.emit('selection', id);
+  }
+
+  cycleCrop() {
+    const available = cropOrder.filter((id) => (this.state.seeds[id] || 0) > 0);
+    const list = available.length ? available : cropOrder;
+    const next = list[(list.indexOf(this.state.selectedCrop) + 1) % list.length];
+    this.selectCrop(next);
+  }
+
+  worldTap(x, y) {
+    if (this.ctx.menuOpen || this.traveling) return;
+    this.ctx.sfx.unlock();
+    const mode = this.views.mode;
+    if (mode === 'galaxy') {
+      const id = this.galaxy.hitTest(x, y);
+      if (!id) return;
+      if (id === this.state.currentPlanet) this.zoom(-1);
+      else this.bus.emit('askTravel', id);
+      return;
+    }
+    const angle = mode === 'surface' ? this.surface.screenToAngle(x, y, this.camAngle) : this.planetView.screenToAngle(x, y, this.camAngle);
+    if (angle === null || Number.isNaN(angle)) return;
+    this.farmer.walkTo(angle);
+  }
+
+  // ---- acciones ----
+
+  doAction() {
+    if (this.ctx.menuOpen || this.traveling) return;
+    this.ctx.sfx.unlock();
+    if (this.views.mode === 'galaxy') return;
+    const action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
+    const plot = action.plotIndex !== undefined ? this.planetState.plots[action.plotIndex] : null;
+    const angle = plot ? this.layoutData.plots[action.plotIndex].angle : this.farmer.angle;
+    switch (action.kind) {
+      case 'ship':
+        this.refillWater(true);
+        this.ctx.sfx.play('click');
+        this.bus.emit('openShip');
+        break;
+      case 'plant':
+        if (plantPlot(plot, action.cropId)) {
+          this.state.seeds[action.cropId] -= 1;
+          this.state.selectedCrop = action.cropId;
+          this.farmer.act();
+          this.surface.effectAt(angle, 'plant');
+          this.ctx.sfx.play('plant');
+          haptics.play('plant');
+          this.tutorial.notify('plant');
+          this.bus.emit('selection', action.cropId);
+        }
+        break;
+      case 'water':
+        waterPlot(plot);
+        this.state.water -= 1;
+        this.farmer.act();
+        this.surface.effectAt(angle, 'water');
+        this.ctx.sfx.play('water');
+        haptics.play('water');
+        this.tutorial.notify('water');
+        break;
+      case 'harvest': {
+        const result = harvestPlot(plot);
+        if (!result) break;
+        addToBasket(this.state, result.cropId, result.amount);
+        this.farmer.act();
+        this.surface.effectAt(angle, 'harvest');
+        this.ctx.sfx.play('harvest');
+        haptics.play('harvest');
+        const from = this.views.mode === 'surface' ? this.surface.worldToScreen(angle, 14) : { x: this.width / 2, y: this.height / 2 };
+        this.bus.emit('harvestFly', { x: from.x, y: from.y, icon: 'icon_' + crops[result.cropId].icon, amount: result.amount });
+        this.tutorial.notify('harvest');
+        break;
+      }
+      case 'noWater':
+        this.ctx.sfx.play('denied');
+        this.bus.emit('toast', 'La regadera está vacía: cargala en la nave');
+        break;
+      case 'noSeeds':
+        this.ctx.sfx.play('denied');
+        this.bus.emit('toast', 'No te quedan semillas: comprá en la nave');
+        break;
+      case 'growing':
+        this.bus.emit('toast', 'Está creciendo, tiene agua de sobra');
+        break;
+      default:
+        break;
+    }
+    this.save();
+  }
+
+  refillWater(quiet = false) {
+    if (this.state.water >= this.state.canCapacity) return;
+    this.state.water = this.state.canCapacity;
+    this.surface.effectAt(this.layoutData.structures[1].angle, 'refill');
+    this.ctx.sfx.play('refill');
+    if (!quiet) this.bus.emit('toast', 'Regadera llena');
+  }
+
+  travel(planetId) {
+    const from = this.state.currentPlanet;
+    if (!travelTo(this.state, planetId)) {
+      this.ctx.sfx.play('denied');
+      this.bus.emit('toast', 'Necesitás combustible: se compra en la nave');
+      return;
+    }
+    this.planetState.farmerAngle = this.farmer.angle;
+    this.traveling = true;
+    this.ctx.sfx.play('launch');
+    this.galaxy.travel(from, planetId, () => {
+      this.loadPlanet(planetId);
+      this.traveling = false;
+      this.unlockedKeys = this.currentUnlocks();
+      this.save();
+      this.views.setMode('planet', () => this.time.delayedCall(500, () => this.views.setMode('surface', () => this.bus.emit('mode', 'surface'))));
+      this.bus.emit('mode', 'planet');
+      this.bus.emit('toast', '¡Llegaste a ' + planets[planetId].name + '!');
+    });
+  }
+
+  syncBots() {
+    while (this.bots.length < this.planetState.bots) this.bots.push(new WaterBot(this.bots.length, this.layoutData.radius));
+  }
+
+  currentUnlocks() {
+    return [...cropOrder.filter((id) => isCropUnlocked(this.state, id)), ...Object.keys(shopItems).filter((id) => isItemUnlocked(this.state, id))];
+  }
+
+  checkUnlocks() {
+    const now = this.currentUnlocks();
+    const fresh = now.filter((key) => !this.unlockedKeys.includes(key));
+    this.unlockedKeys = now;
+    if (!fresh.length) return;
+    const names = fresh.map((key) => (crops[key] ? 'semillas de ' + crops[key].name : shopItems[key].name));
+    this.ctx.sfx.play('unlock');
+    haptics.play('unlock');
+    this.bus.emit('unlock', 'Nuevo en la nave: ' + names.join(', '));
+  }
+
+  save() {
+    this.planetState.farmerAngle = this.farmer.angle;
+    saveState(this.state);
+  }
+
+  // ---- bucle ----
+
+  update(time, deltaMs) {
+    const dt = Math.min(0.05, deltaMs / 1000);
+    const radius = this.layoutData.radius;
+    for (const ev of this.farmer.update(dt, this.inputDirection(), radius)) {
+      if (ev === 'step' && this.views.mode === 'surface') this.ctx.sfx.play('step');
+      if (ev === 'land') {
+        this.ctx.sfx.play('land');
+        this.surface.effectAt(this.farmer.angle, 'land');
+      }
+    }
+    if (isAtBase(this.layoutData, this.farmer.angle) && this.farmer.grounded) this.refillWater();
+
+    for (const ev of updateWorld(this.state, dt)) {
+      if (ev.planetId !== this.state.currentPlanet) continue;
+      const angle = this.layoutData.plots[ev.index].angle;
+      if (ev.kind === 'grew' || ev.kind === 'ripe') {
+        this.surface.effectAt(angle, 'grow');
+        if (this.surface.isNear(angle, this.camAngle)) this.ctx.sfx.play(ev.kind === 'ripe' ? 'ripe' : 'grow');
+        if (ev.kind === 'ripe') this.tutorial.notify('ripe');
+      }
+      if (ev.kind === 'wilted' && this.surface.isNear(angle, this.camAngle)) this.ctx.sfx.play('wilt');
+    }
+    this.bots.forEach((bot) => {
+      const watered = bot.update(dt, this.layoutData, this.planetState.plots);
+      if (watered >= 0 && this.surface.isNear(this.layoutData.plots[watered].angle, this.camAngle)) this.ctx.sfx.play('water');
+    });
+
+    this.camAngle += angleDelta(this.camAngle, this.farmer.angle) * Math.min(1, dt * 7);
+    const life = planetLife(this.planetState);
+    this.action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
+    const view = { dt, camAngle: this.camAngle, farmer: this.farmer, plots: this.planetState.plots, planetLife: life, bots: this.bots, bubbleKey: this.action.icon };
+    this.starfield.update(dt, this.width, this.height, -this.camAngle * 0.25);
+    if (this.surface.rt.visible) this.surface.update(view);
+    if (this.planetView.container.visible) this.planetView.update(view);
+    if (this.galaxy.container.visible) {
+      const lifeByPlanet = Object.fromEntries(Object.entries(this.state.planets).map(([id, p]) => [id, planetLife(p)]));
+      this.galaxy.update({ dt, lifeByPlanet, current: this.state.currentPlanet, visited: this.state.visited });
+    }
+    this.ctx.frame = { action: this.action, life, mode: this.views.mode };
+
+    this.saveTimer += dt;
+    if (this.saveTimer > 4) {
+      this.saveTimer = 0;
+      this.checkUnlocks();
+      this.save();
+    }
+  }
+}
