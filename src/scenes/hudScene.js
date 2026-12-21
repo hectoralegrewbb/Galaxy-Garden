@@ -62,6 +62,17 @@ export class HudScene extends Phaser.Scene {
 
     this.bindBus();
     this.input.on('pointerdown', (pointer, over) => this.onPointer(pointer, over));
+    // mantener apretado el suelo: el granjero sigue al dedo mientras lo arrastras
+    this.worldPointer = null;
+    this.input.on('pointermove', (pointer) => {
+      if (pointer !== this.worldPointer || !pointer.isDown || this.ctx.menuOpen) return;
+      if (pointer.moveTime - this.lastWorldTap < 50) return;
+      this.lastWorldTap = pointer.moveTime;
+      this.bus.emit('cmd:worldTap', pointer.x, pointer.y);
+    });
+    this.input.on('pointerup', (pointer) => {
+      if (pointer === this.worldPointer) this.worldPointer = null;
+    });
     this.input.keyboard.on('keydown', (event) => {
       this.shipMenu.handleKey(event.code);
       this.travelDialog.handleKey(event.code);
@@ -98,6 +109,10 @@ export class HudScene extends Phaser.Scene {
     this.ctx.music.start();
     if (over.length || this.ctx.menuOpen) return;
     if (this.drawer.contains(pointer.x, pointer.y) || this.controls.contains(pointer.x, pointer.y)) return;
+    if (this.mode !== 'galaxy') {
+      this.worldPointer = pointer;
+      this.lastWorldTap = pointer.downTime;
+    }
     this.bus.emit('cmd:worldTap', pointer.x, pointer.y);
   }
 

@@ -8,6 +8,9 @@ const patterns = {
   denied: [30, 40, 30],
   unlock: [20, 40, 20, 40, 60],
   zoom: 8,
+  jump: 5,
+  land: 7,
+  move: 4,
 };
 
 export const haptics = {

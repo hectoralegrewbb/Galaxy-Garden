@@ -88,8 +88,9 @@ Tres niveles de zoom, con los botones + y -, la rueda del mouse o Tab:
 - Cada casilla muestra la semilla y cuántas quedan; las bloqueadas muestran un candado.
 
 ## Controles
-- **PC:** A/D o flechas para caminar, W o flecha arriba para saltar, Espacio o E para usar, 1-5 o Q para elegir semilla, Tab o V para cambiar de vista, rueda para acercar o alejar, F para el menú de semillas.
-- **Celular:** flechas abajo a la izquierda, botón de acción grande abajo a la derecha, barra de semillas abajo, botón de vista arriba. Tocar el mundo también camina hasta ahí.
+- **PC:** A/D o flechas para caminar, W o flecha arriba para saltar, Espacio o E para usar, 1-9 o Q para elegir semilla, Tab o V para cambiar de vista, rueda para acercar o alejar, F para el menú de semillas, L para logros. Si se aprietan las dos direcciones manda la última.
+- **Celular:** pad de flechas abajo a la izquierda que sigue al dedo (se desliza de una flecha a la otra sin levantarlo y la apretada se ilumina), botón de acción grande abajo a la derecha, salto al lado. Tocar el suelo camina hasta ahí; mantenerlo apretado y arrastrar hace que el granjero siga al dedo.
+- **Sensación:** el granjero acelera y frena en unas décimas de segundo, da la vuelta rápido y llega frenando cuando camina a un punto. La cámara lo sigue con suavidad y mira un poco hacia adelante. Salto corto o largo según cuánto se mantenga, con margen: un salto apretado justo antes de caer se guarda. Se estira al saltar y se aplasta al caer, en píxeles enteros. Si se aprieta acción parado entre parcelas, camina a la más cercana y actúa solo. Vibración corta al saltar, caer y cambiar de flecha.
 
 ## Retención y sensaciones
 - Ver el planeta pasar de marrón a verde, con la atmósfera apareciendo.

@@ -16,7 +16,7 @@ import {
 import { plantPlot, waterPlot, harvestPlot } from '../model/plotModel.js';
 import { resolveAction } from '../model/actionResolver.js';
 import { checkAchievements, nextGoal } from '../model/achievements.js';
-import { angleDelta, isAtBase } from '../model/planetLayout.js';
+import { angleDelta, isAtBase, nearestPlot } from '../model/planetLayout.js';
 import { Farmer } from '../entities/farmer.js';
 import { buildRobots } from '../entities/robot.js';
 import { SurfaceRenderer } from '../view/surfaceRenderer.js';
@@ -26,7 +26,7 @@ import { Starfield } from '../view/starfield.js';
 import { ViewController } from '../view/viewController.js';
 import { Tutorial } from '../systems/tutorial.js';
 import { haptics } from '../systems/haptics.js';
-import { closeZoomLevels } from '../config/constants.js';
+import { closeZoomLevels, plotSpacing, cameraLead, farmerSpeed } from '../config/constants.js';
 import { weatherTexts } from '../config/weather.js';
 import { weatherApproach, weatherIntensity } from '../model/weather.js';
 
@@ -111,8 +111,14 @@ export class FarmScene extends Phaser.Scene {
     k.SPACE.on('down', () => this.doAction());
     k.E.on('down', () => this.doAction());
     k.ENTER.on('down', () => this.doAction());
-    k.W.on('down', () => this.jump());
-    k.UP.on('down', () => this.jump());
+    [k.W, k.UP].forEach((key) => {
+      key.on('down', () => this.jump());
+      key.on('up', () => this.farmer.releaseJump());
+    });
+    // si se aprietan las dos flechas manda la ultima
+    this.lastDir = 0;
+    [k.LEFT, k.A].forEach((key) => key.on('down', () => (this.lastDir = -1)));
+    [k.RIGHT, k.D].forEach((key) => key.on('down', () => (this.lastDir = 1)));
     k.Q.on('down', () => this.cycleCrop());
     k.TAB.on('down', () => this.cycleView());
     k.V.on('down', () => this.cycleView());
@@ -136,6 +142,7 @@ export class FarmScene extends Phaser.Scene {
     };
     on('cmd:action', () => this.doAction());
     on('cmd:jump', () => this.jump());
+    on('cmd:jumpRelease', () => this.farmer.releaseJump());
     on('cmd:zoom', (dir) => this.zoom(dir));
     on('cmd:selectCrop', (id) => this.selectCrop(id));
     on('cmd:worldTap', (x, y) => this.worldTap(x, y));
@@ -168,15 +175,23 @@ export class FarmScene extends Phaser.Scene {
     if (this.ctx.menuOpen || this.traveling || this.views.mode === 'galaxy') return 0;
     const k = this.keys;
     const c = this.ctx.controls;
-    let dir = 0;
-    if (k.LEFT.isDown || k.A.isDown || c.left) dir -= 1;
-    if (k.RIGHT.isDown || k.D.isDown || c.right) dir += 1;
-    return dir;
+    if (c.moveDir) return c.moveDir;
+    const left = k.LEFT.isDown || k.A.isDown;
+    const right = k.RIGHT.isDown || k.D.isDown;
+    if (left && right) return this.lastDir || 0;
+    return left ? -1 : right ? 1 : 0;
   }
 
   jump() {
     if (this.ctx.menuOpen || this.views.mode === 'galaxy') return;
-    if (this.farmer.jump()) this.ctx.sfx.play('jump');
+    this.actOnArrive = false;
+    if (this.farmer.jump()) this.onJump();
+  }
+
+  onJump() {
+    this.ctx.sfx.play('jump');
+    haptics.play('jump');
+    this.surface.effectAt(this.farmer.angle, 'land');
   }
 
   zoom(dir) {
@@ -222,10 +237,20 @@ export class FarmScene extends Phaser.Scene {
     }
     const angle = mode === 'surface' ? this.surface.screenToAngle(x, y, this.camAngle) : this.planetView.screenToAngle(x, y, this.camAngle);
     if (angle === null || Number.isNaN(angle)) return;
+    this.actOnArrive = false;
     this.farmer.walkTo(angle);
   }
 
   // ---- acciones ----
+
+  // Si apretas accion parado entre parcelas, camina a la mas cercana y actua al llegar
+  assistAction() {
+    const near = nearestPlot(this.layoutData, this.farmer.angle, plotSpacing * 1.4);
+    if (!near) return false;
+    this.farmer.walkTo(near.angle);
+    this.actOnArrive = true;
+    return true;
+  }
 
   doAction() {
     if (this.ctx.menuOpen || this.traveling) return;
@@ -237,6 +262,7 @@ export class FarmScene extends Phaser.Scene {
       return;
     }
     const action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
+    if (action.kind === 'none' && this.assistAction()) return;
     const plot = action.plotIndex !== undefined ? this.planetState.plots[action.plotIndex] : null;
     const angle = plot ? this.layoutData.plots[action.plotIndex].angle : this.farmer.angle;
     switch (action.kind) {
@@ -434,8 +460,14 @@ export class FarmScene extends Phaser.Scene {
     const radius = this.layoutData.radius;
     for (const ev of this.farmer.update(dt, this.inputDirection(), radius)) {
       if (ev === 'step' && this.views.mode === 'surface') this.ctx.sfx.play('step');
+      if (ev === 'jump') this.onJump();
+      if (ev === 'arrived' && this.actOnArrive) {
+        this.actOnArrive = false;
+        this.doAction();
+      }
       if (ev === 'land') {
         this.ctx.sfx.play('land');
+        haptics.play('land');
         this.surface.effectAt(this.farmer.angle, 'land');
       }
     }
@@ -460,7 +492,9 @@ export class FarmScene extends Phaser.Scene {
       if (done) this.onRobotWork(bot, done);
     });
 
-    this.camAngle += angleDelta(this.camAngle, this.farmer.angle) * Math.min(1, dt * 7);
+    // la camara sigue con suavidad y mira un poco hacia donde caminas
+    const lead = this.views.mode === 'surface' ? this.surface.visibleArc() * cameraLead * (this.farmer.speed / farmerSpeed) : 0;
+    this.camAngle += angleDelta(this.camAngle, this.farmer.angle + lead) * Math.min(1, dt * 6);
     const life = planetLife(this.planetState);
     this.action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
     const weather = this.weatherView();

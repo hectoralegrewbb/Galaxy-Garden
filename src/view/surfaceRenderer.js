@@ -217,7 +217,12 @@ export class SurfaceRenderer {
 
   syncFarmer(farmer, bubbleKey) {
     const p = polarToLocal(farmer.angle, this.radius - 1 + farmer.height);
-    this.farmerImage.setTexture(farmer.frameKey()).setPosition(p.x, p.y).setRotation(farmer.angle).setFlipX(farmer.facing < 0);
+    const image = this.farmerImage.setTexture(farmer.frameKey()).setPosition(p.x, p.y).setRotation(farmer.angle).setFlipX(farmer.facing < 0);
+    // estirar/aplastar en pixeles enteros para no romper el pixel art
+    const [sx, sy] = farmer.scaleXY();
+    const w = image.frame.width;
+    const h = image.frame.height;
+    image.setScale(Math.round(w * sx) / w, Math.round(h * sy) / h);
     if (bubbleKey && farmer.grounded) {
       const b = polarToLocal(farmer.angle, this.radius + 25 + Math.sin(this.time * 5) * 1.2);
       this.bubble.setVisible(true).setTexture(bubbleKey).setPosition(b.x, b.y).setRotation(farmer.angle);

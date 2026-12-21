@@ -1,12 +1,16 @@
 // El granjero: camina sobre la superficie (angulo) y puede saltar (altura).
-import { farmerSpeed, jumpVelocity, gravity } from '../config/constants.js';
+// Movimiento con aceleracion y frenado suave, salto con margen (coyote y buffer) y altura variable.
+import { farmerSpeed, farmerAccel, farmerBrake, jumpVelocity, gravity, coyoteTime, jumpBuffer } from '../config/constants.js';
 import { wrapAngle, angleDelta } from '../model/planetLayout.js';
+
+const approach = (value, goal, rate, dt) => value + (goal - value) * Math.min(1, rate * dt);
 
 export class Farmer {
   constructor(angle = 0) {
     this.angle = angle;
     this.height = 0;
     this.verticalSpeed = 0;
+    this.speed = 0; // px de mundo por segundo, con signo
     this.facing = 1;
     this.moving = false;
     this.walkTime = 0;
@@ -14,10 +18,19 @@ export class Farmer {
     this.actTimer = 0;
     this.target = null;
     this.stepAccumulator = 0;
+    this.airTime = 0;
+    this.jumpQueued = 0;
+    this.jumpHeld = false;
+    this.squash = 0; // >0 aplastado al caer, <0 estirado al saltar
   }
 
   get grounded() {
     return this.height <= 0 && this.verticalSpeed <= 0;
+  }
+
+  // 0 a 1: que tan rapido va respecto de su maximo
+  get pace() {
+    return Math.min(1, Math.abs(this.speed) / farmerSpeed);
   }
 
   walkTo(angle) {
@@ -28,9 +41,27 @@ export class Farmer {
     this.target = null;
   }
 
+  // Devuelve true si salto ya; si esta en el aire lo guarda un instante
   jump() {
-    if (!this.grounded) return false;
+    this.jumpHeld = true;
+    if (this.tryJump()) return true;
+    this.jumpQueued = jumpBuffer;
+    return false;
+  }
+
+  // Soltar el salto mientras sube lo corta: salto corto o largo segun cuanto mantengas
+  releaseJump() {
+    this.jumpHeld = false;
+    if (this.verticalSpeed > jumpVelocity * 0.35) this.verticalSpeed *= 0.5;
+  }
+
+  tryJump() {
+    if (this.airTime > coyoteTime || this.verticalSpeed > 0) return false;
     this.verticalSpeed = jumpVelocity;
+    this.height = Math.max(this.height, 0.01);
+    this.airTime = coyoteTime + 1;
+    this.jumpQueued = 0;
+    this.squash = -1;
     return true;
   }
 
@@ -38,55 +69,90 @@ export class Farmer {
     this.actTimer = 0.22;
   }
 
-  // direction: -1, 0, 1 desde el teclado o los botones. Devuelve eventos ('step', 'land', 'arrived').
+  // direction: -1, 0, 1 desde el teclado o los botones. Devuelve eventos ('step', 'land', 'arrived', 'jump').
   update(dt, direction, radius) {
     const events = [];
-    let dir = direction;
-    if (dir !== 0) this.target = null;
-    if (dir === 0 && this.target !== null) {
-      const delta = angleDelta(this.angle, this.target);
-      const arrive = (2 / radius);
-      if (Math.abs(delta) <= arrive) {
-        this.angle = this.target;
-        this.target = null;
-        events.push('arrived');
-      } else {
-        dir = Math.sign(delta);
-      }
-    }
-    const speed = (farmerSpeed / radius) * (this.actTimer > 0 ? 0.35 : 1);
-    this.moving = dir !== 0;
+    const goal = this.goalSpeed(direction, radius, events);
+    const turning = goal !== 0 && Math.sign(goal) !== Math.sign(this.speed) && this.speed !== 0;
+    const rate = goal === 0 || turning ? farmerBrake : farmerAccel;
+    this.speed = approach(this.speed, goal, rate, dt);
+    if (goal === 0 && Math.abs(this.speed) < 2) this.speed = 0;
+    if (goal !== 0) this.facing = Math.sign(goal);
+
+    this.moving = this.speed !== 0;
     if (this.moving) {
-      this.facing = dir;
-      this.angle = wrapAngle(this.angle + dir * speed * dt);
-      this.walkTime += dt;
-      this.stepAccumulator += dt;
-      if (this.stepAccumulator > 0.28 && this.grounded) {
+      this.angle = wrapAngle(this.angle + (this.speed / radius) * dt);
+      this.walkTime += dt * Math.max(0.45, this.pace);
+      this.stepAccumulator += dt * this.pace;
+      if (this.stepAccumulator > 0.27 && this.grounded) {
         this.stepAccumulator = 0;
         events.push('step');
       }
+      this.idleTime = 0;
     } else {
       this.walkTime = 0;
       this.idleTime += dt;
     }
 
+    this.updateVertical(dt, events);
+    if (this.actTimer > 0) this.actTimer -= dt;
+    this.squash = approach(this.squash, 0, 12, dt);
+    return events;
+  }
+
+  goalSpeed(direction, radius, events) {
+    const slow = this.actTimer > 0 ? 0.6 : 1;
+    if (direction !== 0) {
+      this.target = null;
+      return direction * farmerSpeed * slow;
+    }
+    if (this.target === null) return 0;
+    const distance = angleDelta(this.angle, this.target) * radius;
+    if (Math.abs(distance) < 0.6) {
+      this.angle = this.target;
+      this.target = null;
+      this.speed = 0;
+      events.push('arrived');
+      return 0;
+    }
+    // llega frenando: la velocidad baja al acercarse
+    return Math.sign(distance) * Math.min(farmerSpeed * slow, Math.abs(distance) * 7 + 6);
+  }
+
+  updateVertical(dt, events) {
+    if (this.jumpQueued > 0) {
+      this.jumpQueued -= dt;
+      if (this.tryJump()) {
+        events.push('jump');
+        if (!this.jumpHeld) this.verticalSpeed *= 0.6;
+      }
+    }
     if (this.height > 0 || this.verticalSpeed > 0) {
-      this.verticalSpeed -= gravity * dt;
+      this.airTime += dt;
+      this.verticalSpeed -= gravity * (this.verticalSpeed < 0 ? 1.25 : 1) * dt;
       this.height += this.verticalSpeed * dt;
       if (this.height <= 0) {
         this.height = 0;
+        this.squash = Math.min(1, -this.verticalSpeed / jumpVelocity);
         this.verticalSpeed = 0;
+        this.airTime = 0;
         events.push('land');
       }
+    } else {
+      this.airTime = 0;
     }
-    if (this.actTimer > 0) this.actTimer -= dt;
-    return events;
+  }
+
+  // Escala para estirar/aplastar el sprite (sin tocar el pixel art: pasos enteros chicos)
+  scaleXY() {
+    const s = this.squash;
+    return s >= 0 ? [1 + 0.12 * s, 1 - 0.14 * s] : [1 + 0.08 * s, 1 - 0.12 * s];
   }
 
   frameKey() {
     if (this.actTimer > 0) return 'farmerAct';
     if (!this.grounded) return 'farmerWalk0';
-    if (this.moving) return 'farmerWalk' + (Math.floor(this.walkTime * 8) % 4);
+    if (this.moving) return 'farmerWalk' + (Math.floor(this.walkTime * 9) % 4);
     return Math.floor(this.idleTime * 1.6) % 2 === 0 ? 'farmerIdle0' : 'farmerIdle1';
   }
 }

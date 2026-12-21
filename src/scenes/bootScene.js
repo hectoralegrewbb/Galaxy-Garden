@@ -16,7 +16,7 @@ export class BootScene extends Phaser.Scene {
       sfx,
       music: new Music(sfx),
       bus: new Phaser.Events.EventEmitter(),
-      controls: { left: false, right: false },
+      controls: { moveDir: 0 },
       menuOpen: false,
       frame: null,
       offlineSeconds: 0,

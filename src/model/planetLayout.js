@@ -104,6 +104,20 @@ export function plotAt(layout, angle) {
   return bestDist <= reach ? best : null;
 }
 
+// La parcela mas cercana dentro de maxDistance (px de mundo), o null
+export function nearestPlot(layout, angle, maxDistance) {
+  let best = null;
+  let bestDist = maxDistance / layout.radius;
+  for (const plot of layout.plots) {
+    const d = Math.abs(angleDelta(angle, plot.angle));
+    if (d <= bestDist) {
+      bestDist = d;
+      best = plot;
+    }
+  }
+  return best;
+}
+
 export function isAtBase(layout, angle) {
   return Math.abs(angleDelta(0, angle)) <= layout.baseArc;
 }
