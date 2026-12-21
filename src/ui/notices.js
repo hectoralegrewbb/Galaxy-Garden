@@ -7,10 +7,11 @@ export class Notices {
     this.scene = scene;
     this.ctx = ctx;
     this.hintBox = scene.add.container(0, 0).setDepth(50).setVisible(false);
+    this.flyDepth = 120;
     this.hintGraphics = scene.add.graphics();
     this.hintText = makeText(scene, 0, 0, '', { color: palette.w, lineSpacing: 4 });
     this.hintBox.add([this.hintGraphics, this.hintText]);
-    this.toastBox = scene.add.container(0, 0).setDepth(60).setVisible(false);
+    this.toastBox = scene.add.container(0, 0).setDepth(110).setVisible(false);
     this.toastGraphics = scene.add.graphics();
     this.toastText = makeText(scene, 0, 0, '', { color: palette.Y, align: 'center', lineSpacing: 4 });
     this.toastBox.add([this.toastGraphics, this.toastText]);
@@ -71,7 +72,8 @@ export class Notices {
     drawPanel(this.toastGraphics, 0, 0, w, h, big ? 0x2f6b3a : uiColors.panel, { light: big ? 0x4a9a48 : uiColors.panelLight });
     this.toastText.setPosition(7, 5);
     let y = this.hintBox.visible ? Math.round(this.hintBox.y + this.hintText.height + 14) : this.top;
-    if (this.mode && this.mode !== 'surface') y = Math.round(this.height - h - (this.height > this.width ? 96 : 66));
+    if (this.mode === 'galaxy') y = Math.round(this.height - h - 10);
+    else if (this.mode === 'planet') y = Math.round(this.height - h - (this.height > this.width ? 60 : 10));
     this.toastBox.setPosition(Math.round((this.width - w) / 2), y).setVisible(true).setAlpha(1).setScale(1);
     this.scene.tweens.killTweensOf(this.toastBox);
     this.toastBox.y += 6;
@@ -91,7 +93,7 @@ export class Notices {
     const hud = this.scene;
     const dest = target === 'basket' ? hud.basketIcon : hud.moneyIcon;
     for (let i = 0; i < Math.min(amount, 4); i += 1) {
-      const image = hud.add.image(x, y, icon).setDepth(70);
+      const image = hud.add.image(x, y, icon).setDepth(this.flyDepth);
       const midX = x + (Math.random() - 0.5) * 30;
       const midY = y - 18 - Math.random() * 10;
       hud.tweens.add({
@@ -115,7 +117,7 @@ export class Notices {
           }),
       });
     }
-    const label = makeText(hud, x, y - 10, '+' + amount, { color: palette.l }).setOrigin(0.5).setDepth(70);
+    const label = makeText(hud, x, y - 10, '+' + amount, { color: palette.l }).setOrigin(0.5).setDepth(this.flyDepth);
     hud.tweens.add({ targets: label, y: y - 26, alpha: 0, duration: 800, onComplete: () => label.destroy() });
   }
 

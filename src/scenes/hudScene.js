@@ -184,7 +184,7 @@ export class HudScene extends Phaser.Scene {
     this.controls.update(frame, this.mode === 'galaxy');
     this.zoomOutBtn.setEnabled(this.mode !== 'galaxy');
     this.zoomInBtn.setEnabled(this.mode !== 'surface');
-    this.drawer.container.setVisible(this.mode !== 'galaxy');
+    this.drawer.container.setVisible(this.mode === 'surface');
     this.notices.update(dt);
   }
 

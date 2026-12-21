@@ -49,10 +49,19 @@ Algunos se desbloquean con la vida del planeta.
 - Robot regador: orbita el planeta y riega solo las parcelas secas.
 - Combustible: permite viajar a otro planeta.
 
-## Vistas y controles
-- **Vista de cerca:** el mundo se dibuja a escala 1 y se agranda x2 o x3 entero, así los píxeles nunca se deforman aunque el planeta gire.
-- **Vista de planeta completo:** el mismo planeta, redibujado chico, con íconos simplificados. Tocar un punto del planeta hace caminar al granjero hasta ahí.
-- **PC:** A/D o flechas para caminar, W o flecha arriba para saltar, Espacio o E para usar, 1-5 o Q para elegir semilla, Tab o V para cambiar de vista, rueda para acercar o alejar.
+## Vistas (según el boceto)
+Tres niveles de zoom, con los botones + y -, la rueda del mouse o Tab:
+1. **Superficie:** de cerca, tipo plataformas, con la curva del piso. El mundo se dibuja a escala 1 y se agranda x2 entero, así los píxeles no se deforman aunque el planeta gire.
+2. **Planeta:** el planeta entero con el granjero parado arriba. Tocar un punto del planeta hace caminar al granjero hasta ahí.
+3. **Galaxia:** los planetas como un mapa, unidos por rutas punteadas. Desde acá se viaja (gasta 1 combustible).
+
+## Menú de semillas (según el boceto)
+- Celular vertical: pestañita en el borde derecho con flecha; al tocarla sale el panel vertical con las semillas.
+- PC o apaisado: pestañita abajo al centro; al tocarla sube la barra horizontal.
+- Cada casilla muestra la semilla y cuántas quedan; las bloqueadas muestran un candado.
+
+## Controles
+- **PC:** A/D o flechas para caminar, W o flecha arriba para saltar, Espacio o E para usar, 1-5 o Q para elegir semilla, Tab o V para cambiar de vista, rueda para acercar o alejar, F para el menú de semillas.
 - **Celular:** flechas abajo a la izquierda, botón de acción grande abajo a la derecha, barra de semillas abajo, botón de vista arriba. Tocar el mundo también camina hasta ahí.
 
 ## Retención y sensaciones
