@@ -76,11 +76,21 @@ export class SurfaceRenderer {
     this.zoom = zoom;
     this.width = width;
     this.height = height;
-    const w = Math.ceil(width / zoom) + 2;
-    const h = Math.ceil(height / zoom) + 2;
-    this.rt.resize(w, h);
+    // Tamaño par: Phaser redondea a par igual, asi comparamos contra lo que queda
+    const w = Math.ceil((Math.ceil(width / zoom) + 2) / 2) * 2;
+    const h = Math.ceil((Math.ceil(height / zoom) + 2) / 2) * 2;
+    // En WebGL (Phaser 3.90) una RenderTexture achicada o agrandada con resize() deja de dibujar,
+    // por eso se crea una nueva del tamaño justo en vez de redimensionar la que hay.
+    if (this.rt.width !== w || this.rt.height !== h) this.rebuildTexture(w, h);
     this.rt.setScale(zoom);
     this.rt.setPosition(Math.round(width / 2), Math.round(height / 2));
+  }
+
+  rebuildTexture(w, h) {
+    // Si justo habia un cambio de vista, su tween termina sobre la vieja sin trabar nada.
+    const old = this.rt;
+    this.rt = this.scene.add.renderTexture(0, 0, w, h).setOrigin(0.5).setDepth(old.depth).setVisible(old.visible);
+    old.destroy();
   }
 
   setBots(count) {

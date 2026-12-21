@@ -70,10 +70,11 @@ export class FarmScene extends Phaser.Scene {
     this.bots = Array.from({ length: this.planetState.bots }, (_, i) => new WaterBot(i, this.layoutData.radius));
     this.surface = new SurfaceRenderer(this, planetId, this.layoutData);
     this.planetView = new PlanetViewRenderer(this, planetId, this.layoutData);
-    const wrap = (target, display) => ({ setVisible: (v) => target.setVisible(v), display: () => display });
+    // display puede ser una funcion: la textura de la superficie se recrea al cambiar el tamaño
+    const wrap = (target, display) => ({ setVisible: (v) => target.setVisible(v), display: typeof display === 'function' ? display : () => display });
     const mode = this.views ? this.views.mode : 'surface';
     this.views = new ViewController(this, {
-      surface: wrap(this.surface, this.surface.rt),
+      surface: wrap(this.surface, () => this.surface.rt),
       planet: wrap(this.planetView, this.planetView.container),
       galaxy: wrap(this.galaxy, this.galaxy.container),
     });
