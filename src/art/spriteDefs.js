@@ -324,6 +324,8 @@ export const spriteDefs = {
     outline: true,
     rows: ['....TTTT......', '..TTTTTTTT.TT.', '.TTTTTTTTTTTTT', 'TTtTTTTTTTTTTt', 'tttTTTTTTttttt', '.tttttttttttt.'],
   },
+  miniCloudRain: { outline: true, rows: ['..zzz.....', '.zzzzzz.z.', 'zzzzzzzzzz', 'WWWWWWWWWW'] },
+  miniCloudDust: { outline: true, rows: ['..TTT.....', '.TTTTTT.T.', 'TTTTTTTTTT', 'tttttttttt'] },
   rockA: { outline: true, rows: ['..sss...', '.szzsss.', 'szssssSs', 'sssssSSS'] },
   rockB: { outline: true, rows: ['.ss..', 'szsS.', 'ssSSs'] },
   tuft: { outline: false, rows: ['.g.g.', 'gGgGg'] },
@@ -429,7 +431,5 @@ export const miniDefs = {
   miniShip: ['...w...', '..wbw..', '.wwwww.', 'rrrrrrr', '.wwwww.', '.s...s.'],
   miniBot: ['zbz', '.s.'],
   miniTank: ['zbz', 'bbb', 's.s'],
-  miniCloudRain: ['.zzz..', 'zzzzzz', 'WWWWWW'],
-  miniCloudDust: ['.TTT..', 'TTTTTT', 'tttttt'],
   miniWilt: ['.t.t.', 'tmtmt', '.tmt.', '..m..'],
 };
