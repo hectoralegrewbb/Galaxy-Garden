@@ -53,12 +53,17 @@ export function planetLife(planetState) {
   return total / planetState.plots.length;
 }
 
+// Lo desbloqueado no se pierde al viajar: cuenta el planeta mas vivo que tengas
+export function bestLife(state) {
+  return Math.max(0, ...Object.values(state.planets).map(planetLife));
+}
+
 export function isCropUnlocked(state, cropId) {
-  return planetLife(currentPlanetState(state)) >= crops[cropId].unlockLife;
+  return bestLife(state) >= crops[cropId].unlockLife;
 }
 
 export function isItemUnlocked(state, itemId) {
-  return planetLife(currentPlanetState(state)) >= shopItems[itemId].unlockLife;
+  return bestLife(state) >= shopItems[itemId].unlockLife;
 }
 
 export function basketValue(state) {

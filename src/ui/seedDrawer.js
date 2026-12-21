@@ -79,6 +79,7 @@ export class SeedDrawer {
     this.tabW = this.vertical ? 14 : 26;
     this.tabH = this.vertical ? 26 : 14;
     this.anchorY = this.vertical ? Math.round(height * 0.5 - this.panelH / 2) : height - this.panelH - bottomReserved;
+    this.panelGraphics.clear();
     drawPanel(this.panelGraphics, 0, 0, this.panelW, this.panelH, uiColors.panel, { light: uiColors.panelLight });
     this.slots.forEach((slot, i) => {
       const sx = this.vertical ? pad : pad + i * slotW;

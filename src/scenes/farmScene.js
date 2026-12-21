@@ -93,11 +93,12 @@ export class FarmScene extends Phaser.Scene {
   }
 
   bindInput() {
-    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,A,D,W,SPACE,E,Q,TAB,V,Z,X,ONE,TWO,THREE,FOUR,FIVE,ESC');
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,A,D,W,SPACE,E,ENTER,Q,TAB,V,Z,X,ONE,TWO,THREE,FOUR,FIVE,ESC');
     this.input.keyboard.addCapture('TAB,SPACE,UP,LEFT,RIGHT');
     const k = this.keys;
     k.SPACE.on('down', () => this.doAction());
     k.E.on('down', () => this.doAction());
+    k.ENTER.on('down', () => this.doAction());
     k.W.on('down', () => this.jump());
     k.UP.on('down', () => this.jump());
     k.Q.on('down', () => this.cycleCrop());

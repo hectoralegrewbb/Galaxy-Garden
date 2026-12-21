@@ -19,21 +19,21 @@ export class TravelDialog {
     this.ctx.menuOpen = true;
     const dim = scene.add.rectangle(0, 0, width, height, 0x0d0a1c, 0.55).setOrigin(0).setInteractive();
     dim.on('pointerdown', () => this.close());
-    const w = Math.min(width - 16, 220);
+    const w = Math.min(width - 16, 236);
     const h = 74;
     const x = Math.round((width - w) / 2);
     const y = Math.round((height - h) / 2);
     const g = scene.add.graphics();
     drawPanel(g, x, y, w, h, uiColors.panel, { light: uiColors.panelLight });
     const title = makeText(scene, x + w / 2, y + 8, '¿Viajar a ' + name + '?', { color: palette.y }).setOrigin(0.5, 0);
-    const detail = makeText(scene, x + w / 2, y + 22, fuel > 0 ? 'Usa 1 combustible (tenés ' + fuel + ')' : 'Necesitás combustible', {
+    const detail = makeText(scene, x + w / 2, y + 22, fuel > 0 ? 'Gasta 1 combustible. Tenés ' + fuel : 'Necesitás combustible: se compra en la nave', {
       color: fuel > 0 ? palette.w : palette.e,
       wrap: w - 12,
       align: 'center',
     }).setOrigin(0.5, 0);
     this.container.add([dim, g, title, detail]);
     const go = new PixelButton(scene, {
-      width: 66,
+      width: 78,
       height: 18,
       text: 'Viajar',
       icon: 'icon_fuel',
@@ -45,8 +45,8 @@ export class TravelDialog {
       },
     });
     go.setEnabled(fuel > 0);
-    const cancel = new PixelButton(scene, { width: 66, height: 18, text: 'Ahora no', fill: uiColors.grey, dark: uiColors.greyDark, onPress: () => this.close() });
-    go.setPosition(x + w / 2 - 70, y + h - 24);
+    const cancel = new PixelButton(scene, { width: 78, height: 18, text: 'Ahora no', fill: uiColors.grey, dark: uiColors.greyDark, onPress: () => this.close() });
+    go.setPosition(x + w / 2 - 82, y + h - 24);
     cancel.setPosition(x + w / 2 + 4, y + h - 24);
     this.container.add([go.container, cancel.container]);
     this.container.setVisible(true);

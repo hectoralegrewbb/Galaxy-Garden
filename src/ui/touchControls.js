@@ -66,6 +66,8 @@ export class TouchControls {
     const usable = !modeIsGalaxy && !['none', 'growing'].includes(action.kind);
     this.action.setVisible(!modeIsGalaxy);
     this.jump.setVisible(this.touchMode && !modeIsGalaxy);
+    this.left.setVisible(this.touchMode && !modeIsGalaxy);
+    this.right.setVisible(this.touchMode && !modeIsGalaxy);
     this.label.setVisible(!modeIsGalaxy);
     if (action.kind !== this.lastKind) {
       this.lastKind = action.kind;

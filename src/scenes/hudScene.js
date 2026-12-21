@@ -73,6 +73,7 @@ export class HudScene extends Phaser.Scene {
     on('money', () => this.refreshStats());
     on('mode', (mode) => this.setMode(mode));
     on('shop:bought', () => this.drawer.refresh());
+    on('unlock', () => this.drawer.refresh());
   }
 
   onPointer(pointer, over) {
@@ -101,6 +102,7 @@ export class HudScene extends Phaser.Scene {
     this.modeText.setText(names[mode] || '');
     this.modeText.setX(this.width - 4 - this.modeText.width);
     this.notices.setHintAllowed(mode === 'surface');
+    this.notices.setMode(mode);
     if (mode === 'galaxy') this.bus.emit('toast', 'Elegí un planeta para viajar');
   }
 

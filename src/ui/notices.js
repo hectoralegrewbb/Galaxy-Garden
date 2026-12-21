@@ -35,6 +35,10 @@ export class Notices {
     this.setHint(this.hint, true);
   }
 
+  setMode(mode) {
+    this.mode = mode;
+  }
+
   setHintAllowed(allowed) {
     this.hintAllowed = allowed;
     this.setHint(this.hint, true);
@@ -66,7 +70,8 @@ export class Notices {
     this.toastGraphics.clear();
     drawPanel(this.toastGraphics, 0, 0, w, h, big ? 0x2f6b3a : uiColors.panel, { light: big ? 0x4a9a48 : uiColors.panelLight });
     this.toastText.setPosition(7, 5);
-    const y = this.hintBox.visible ? Math.round(this.hintBox.y + this.hintText.height + 14) : this.top;
+    let y = this.hintBox.visible ? Math.round(this.hintBox.y + this.hintText.height + 14) : this.top;
+    if (this.mode && this.mode !== 'surface') y = Math.round(this.height - h - (this.height > this.width ? 96 : 66));
     this.toastBox.setPosition(Math.round((this.width - w) / 2), y).setVisible(true).setAlpha(1).setScale(1);
     this.scene.tweens.killTweensOf(this.toastBox);
     this.toastBox.y += 6;
