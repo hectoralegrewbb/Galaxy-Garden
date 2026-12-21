@@ -103,6 +103,14 @@ export class TitleScene extends Phaser.Scene {
     haptics.play('tap');
     if (isDemo()) {
       ctx.state = createDemoState();
+      // ?clima=lluvia o ?clima=polvo arranca la demo con ese clima en curso (para probar)
+      const forced = (window.location.search.match(/clima=(lluvia|polvo)/) || [])[1];
+      if (forced) {
+        const weather = ctx.state.planets.brote.weather;
+        weather.kind = forced === 'lluvia' ? 'rain' : 'dust';
+        weather.duration = 40;
+        weather.timeLeft = 40;
+      }
     } else if (!fresh && this.saved) {
       ctx.state = this.saved;
       ctx.offlineSeconds = simulateOffline(ctx.state, (Date.now() - (ctx.state.savedAt || Date.now())) / 1000);

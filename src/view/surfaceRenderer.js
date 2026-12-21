@@ -8,6 +8,7 @@ import { polarToLocal, angleDelta } from '../model/planetLayout.js';
 import { isRipe, isThirsty } from '../model/plotModel.js';
 import { WorldParticles } from './worldParticles.js';
 import { lifeSampler, lifeSignature } from './lifeField.js';
+import { SurfaceWeather } from './surfaceWeather.js';
 
 const wiltTint = 0xc9a477;
 
@@ -46,6 +47,7 @@ export class SurfaceRenderer {
     this.bubble = scene.make.image({ key: 'icon_hand' }, false).setVisible(false);
     this.container.add([...this.thirstIcons, this.bubble]);
     this.particles = new WorldParticles(scene, this.container);
+    this.weather = new SurfaceWeather(scene, this.container, this.radius, this.soils[0]);
     this.lastStages = layout.plots.map(() => -1);
   }
 
@@ -104,6 +106,7 @@ export class SurfaceRenderer {
     this.syncFarmer(view.farmer, view.bubbleKey);
     this.syncBots(view.bots);
     this.particles.update(view.dt);
+    if (view.weather) this.weather.update({ ...view.weather, dt: view.dt, camAngle: view.camAngle, arc: this.visibleArc() });
 
     const rtW = this.rt.width;
     const rtH = this.rt.height;

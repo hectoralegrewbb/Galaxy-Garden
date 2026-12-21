@@ -21,8 +21,12 @@ Juego cozy de granja espacial: sos agricultor de la Cooperativa Galáctica y vol
 
 ## Cuidar los cultivos (sin enemigos)
 - **Agua (prototipo):** cada parcela tiene humedad que baja con el tiempo. Sin agua no crece; si sigue seca un rato, se marchita (tono marrón, cabeza gacha) y se frena. Regando se recupera.
-- **Propuesta para después (a decidir):**
-  - *Clima del planeta:* tormentas de polvo que secan más rápido, o lluvias que riegan solas. Se ven venir en la vista de planeta completo.
+- **Clima del planeta (aprobado y en el prototipo):** cada planeta alterna tiempo despejado con lluvias y tormentas de polvo.
+  - *Lluvia:* riega todas las parcelas y revive las marchitas.
+  - *Tormenta de polvo:* la tierra se seca tres veces más rápido; conviene regar o tener robots.
+  - *Aviso:* 15 segundos antes llega un mensaje, las nubes se acercan en la vista de planeta y el panel de arriba muestra la cuenta regresiva. En la galaxia, cada planeta muestra su clima.
+  - Cada planeta tiene su carácter: Brote equilibrado, Duna más seco (más polvo), Bruma más húmedo (más lluvia).
+- **Ideas para después (a decidir):**
   - *Bichitos amigos:* polinizadores que aparecen cuando hay flores y aceleran a los frutales. Recompensa por cuidar, no amenaza.
   - *Suelo cansado:* plantar siempre lo mismo baja la calidad; rotar cultivos la sube.
   - Recomendación: sumar primero el clima, porque usa la vista de planeta completo y da un motivo para mirarla.

@@ -5,6 +5,7 @@ import { shopItems, startState } from '../config/shop.js';
 import { saveKey, offlineCapSeconds } from '../config/constants.js';
 import { buildLayout } from './planetLayout.js';
 import { emptyPlot, updatePlot } from './plotModel.js';
+import { createWeather, updateWeather, weatherEffects } from './weather.js';
 
 const layoutCache = {};
 
@@ -32,6 +33,7 @@ export function createState() {
     savedAt: Date.now(),
   };
   ensurePlanet(state, 'brote');
+  state.planets.brote.weather = createWeather('brote', 50, 'rain'); // la primera lluvia llega pronto para mostrar el clima
   return state;
 }
 
@@ -40,6 +42,7 @@ export function ensurePlanet(state, planetId) {
     const layout = getLayout(planetId);
     state.planets[planetId] = { plots: layout.plots.map(() => emptyPlot()), bots: 0, farmerAngle: 0 };
   }
+  if (!state.planets[planetId].weather) state.planets[planetId].weather = createWeather(planetId);
   return state.planets[planetId];
 }
 
@@ -131,9 +134,11 @@ export function firstSeedAvailable(state) {
 export function updateWorld(state, dt) {
   const events = [];
   for (const [planetId, planetState] of Object.entries(state.planets)) {
-    const dryness = planets[planetId].dryness;
+    for (const ev of updateWeather(planetState.weather, planetId, dt)) events.push({ kind: 'weather', type: ev.type, weather: ev.kind, planetId });
+    const effects = weatherEffects(planetState.weather);
+    const dryness = planets[planetId].dryness * effects.dryMultiplier;
     planetState.plots.forEach((plot, index) => {
-      for (const kind of updatePlot(plot, dt, dryness)) events.push({ kind, planetId, index });
+      for (const kind of updatePlot(plot, dt, dryness, effects.rainPerSecond)) events.push({ kind, planetId, index });
     });
   }
   return events;
@@ -164,6 +169,7 @@ export function loadState(storage = globalThis.localStorage) {
     if (!state || state.version !== 1) return null;
     Object.keys(state.planets).forEach((id) => {
       if (!planets[id]) delete state.planets[id];
+      else ensurePlanet(state, id);
     });
     ensurePlanet(state, state.currentPlanet);
     return state;

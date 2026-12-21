@@ -26,6 +26,8 @@ import { ViewController } from '../view/viewController.js';
 import { Tutorial } from '../systems/tutorial.js';
 import { haptics } from '../systems/haptics.js';
 import { closeZoomLevels } from '../config/constants.js';
+import { weatherTexts } from '../config/weather.js';
+import { weatherApproach, weatherIntensity } from '../model/weather.js';
 
 export class FarmScene extends Phaser.Scene {
   constructor() {
@@ -37,6 +39,8 @@ export class FarmScene extends Phaser.Scene {
     this.state = this.ctx.state;
     this.bus = this.ctx.bus;
     this.starfield = new Starfield(this);
+    this.weatherTint = this.add.rectangle(0, 0, 8, 8, 0xc98a4e, 0).setOrigin(0).setDepth(12);
+    this.rainTimer = 0;
     this.galaxy = new GalaxyRenderer(this);
     this.camAngle = 0;
     this.saveTimer = 0;
@@ -84,12 +88,13 @@ export class FarmScene extends Phaser.Scene {
     this.height = height;
     this.surface.resize(width, height, closeZoomLevels[0]);
     const portrait = height > width;
-    const top = portrait ? 66 : 40;
+    const top = portrait ? 78 : 44;
     const bottom = portrait ? 60 : 30;
     const fit = Math.min(width / 2 - 30, (height - top - bottom - 24) / 2);
     this.planetView.resize(width, height, Math.min(fit, this.layoutData.radius * 0.75));
     this.planetView.container.setPosition(Math.round(width / 2), Math.round(top + 24 + (height - top - bottom - 24) / 2));
     this.galaxy.resize(width, height);
+    this.weatherTint.setSize(width, height);
   }
 
   bindInput() {
@@ -303,6 +308,40 @@ export class FarmScene extends Phaser.Scene {
     });
   }
 
+  weatherView() {
+    const w = this.planetState.weather;
+    const id = this.state.currentPlanet;
+    return { kind: w.kind, next: w.next, intensity: weatherIntensity(w), approach: weatherApproach(w, id) };
+  }
+
+  onWeather(ev) {
+    const text = weatherTexts[ev.type][ev.weather];
+    if (ev.type === 'forecast') {
+      this.ctx.sfx.play('forecast');
+      this.bus.emit('toast', text);
+    } else if (ev.type === 'start') {
+      this.ctx.sfx.play(ev.weather === 'rain' ? 'rainStart' : 'dustStart');
+      haptics.play(ev.weather === 'rain' ? 'water' : 'denied');
+      this.bus.emit(ev.weather === 'rain' ? 'unlock' : 'toast', text);
+    } else {
+      this.bus.emit('toast', text);
+    }
+  }
+
+  // Tinte suave de pantalla y sonido de lluvia mientras dura el evento
+  updateWeatherScreen(weather, dt) {
+    const target = weather.kind === 'dust' ? 0.2 : weather.kind === 'rain' ? 0.14 : 0;
+    this.weatherTint.setFillStyle(weather.kind === 'dust' ? 0xc98a4e : 0x2a4a8a, target * weather.intensity);
+    this.weatherTint.setVisible(weather.kind !== 'clear' && this.views.mode !== 'galaxy');
+    if (weather.kind === 'rain' && this.views.mode === 'surface') {
+      this.rainTimer -= dt;
+      if (this.rainTimer <= 0) {
+        this.rainTimer = 0.45 + Math.random() * 0.3;
+        this.ctx.sfx.play('rainTick');
+      }
+    }
+  }
+
   syncBots() {
     while (this.bots.length < this.planetState.bots) this.bots.push(new WaterBot(this.bots.length, this.layoutData.radius));
   }
@@ -343,6 +382,10 @@ export class FarmScene extends Phaser.Scene {
 
     for (const ev of updateWorld(this.state, dt)) {
       if (ev.planetId !== this.state.currentPlanet) continue;
+      if (ev.kind === 'weather') {
+        this.onWeather(ev);
+        continue;
+      }
       const angle = this.layoutData.plots[ev.index].angle;
       if (ev.kind === 'grew' || ev.kind === 'ripe') {
         this.surface.effectAt(angle, 'grow');
@@ -359,15 +402,18 @@ export class FarmScene extends Phaser.Scene {
     this.camAngle += angleDelta(this.camAngle, this.farmer.angle) * Math.min(1, dt * 7);
     const life = planetLife(this.planetState);
     this.action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
-    const view = { dt, camAngle: this.camAngle, farmer: this.farmer, plots: this.planetState.plots, planetLife: life, bots: this.bots, bubbleKey: this.action.icon };
+    const weather = this.weatherView();
+    this.updateWeatherScreen(weather, dt);
+    const view = { dt, camAngle: this.camAngle, farmer: this.farmer, plots: this.planetState.plots, planetLife: life, bots: this.bots, bubbleKey: this.action.icon, weather };
     this.starfield.update(dt, this.width, this.height, -this.camAngle * 0.25);
     if (this.surface.rt.visible) this.surface.update(view);
     if (this.planetView.container.visible) this.planetView.update(view);
     if (this.galaxy.container.visible) {
       const lifeByPlanet = Object.fromEntries(Object.entries(this.state.planets).map(([id, p]) => [id, planetLife(p)]));
-      this.galaxy.update({ dt, lifeByPlanet, current: this.state.currentPlanet, visited: this.state.visited });
+      const weatherByPlanet = Object.fromEntries(Object.entries(this.state.planets).map(([id, p]) => [id, p.weather]));
+      this.galaxy.update({ dt, lifeByPlanet, weatherByPlanet, current: this.state.currentPlanet, visited: this.state.visited });
     }
-    this.ctx.frame = { action: this.action, life, mode: this.views.mode };
+    this.ctx.frame = { action: this.action, life, mode: this.views.mode, weather: this.planetState.weather };
 
     this.saveTimer += dt;
     if (this.saveTimer > 4) {

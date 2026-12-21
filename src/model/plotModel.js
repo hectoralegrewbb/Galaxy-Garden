@@ -18,9 +18,16 @@ export function needsWater(plot) {
 }
 
 // Avanza el tiempo. Devuelve la lista de cosas que pasaron (para efectos y sonidos).
-export function updatePlot(plot, dt, dryness = 1) {
+export function updatePlot(plot, dt, dryness = 1, rainPerSecond = 0) {
   const events = [];
-  if (plot.moisture > 0) {
+  if (rainPerSecond > 0) {
+    plot.moisture = Math.min(1, plot.moisture + rainPerSecond * dt);
+    plot.dryFor = 0;
+    if (plot.wilted && plot.moisture > 0.3) {
+      plot.wilted = false;
+      events.push('revived');
+    }
+  } else if (plot.moisture > 0) {
     plot.moisture = Math.max(0, plot.moisture - care.dryPerSecond * dryness * dt);
     plot.dryFor = 0;
   } else if (plot.crop) {

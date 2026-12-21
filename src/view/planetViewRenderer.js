@@ -22,9 +22,35 @@ export class PlanetViewRenderer {
     this.botIcons = [];
     this.farmer = scene.add.image(0, 0, 'farmerIdle0').setOrigin(0.5, 1).setVisible(this.showFarmer);
     this.container.add([this.ship, this.tank, ...this.cropIcons, this.farmer]);
+    this.clouds = Array.from({ length: 7 }, (_, i) => {
+      const image = scene.add.image(0, 0, 'miniCloudRain').setVisible(false);
+      const drop = scene.add.image(0, 0, 'px1').setTint(0x6cb6f0).setVisible(false);
+      this.container.add([image, drop]);
+      return { image, drop, angle: (i / 7) * Math.PI * 2, lift: 11 + (i % 3) * 3 };
+    });
     this.signature = '';
     this.cooldown = 0;
     this.time = 0;
+  }
+
+  // Nubes que rodean el planeta: aparecen de a poco con el aviso y giran durante el evento
+  updateClouds(weather, dt) {
+    const show = weather && (weather.kind !== 'clear' || weather.approach > 0);
+    const kind = weather ? (weather.kind === 'clear' ? weather.next : weather.kind) : 'rain';
+    const alpha = weather ? (weather.kind === 'clear' ? weather.approach : 1) : 0;
+    const speed = kind === 'dust' ? 0.5 : 0.18;
+    this.clouds.forEach((c, i) => {
+      c.image.setVisible(Boolean(show));
+      c.drop.setVisible(Boolean(show) && weather.kind === 'rain');
+      if (!show) return;
+      c.angle += speed * dt * (i % 2 ? 1 : 1.3);
+      this.put(c.image, c.angle, c.lift + (1 - alpha) * 10);
+      c.image.setTexture(kind === 'dust' ? 'miniCloudDust' : 'miniCloudRain').setAlpha(Math.max(0.15, alpha));
+      if (weather.kind === 'rain') {
+        const fall = ((this.time * 1.6 + i * 0.37) % 1) * (c.lift - 2);
+        this.put(c.drop, c.angle, c.lift - 3 - fall);
+      }
+    });
   }
 
   resize(width, height, radius) {
@@ -86,6 +112,7 @@ export class PlanetViewRenderer {
       this.farmer.setTexture(f.frameKey()).setFlipX(f.facing < 0);
       this.put(this.farmer, f.angle, -1 + f.height * 0.5);
     }
+    this.updateClouds(view.weather, view.dt);
     const bots = view.bots || [];
     while (this.botIcons.length < bots.length) {
       const icon = this.scene.add.image(0, 0, 'miniBot');

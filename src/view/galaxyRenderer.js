@@ -28,8 +28,9 @@ export class GalaxyRenderer {
         .setOrigin(0.5, 0)
         .setShadow(1, 1, palette.k, 0, false, true);
       const sub = scene.add.text(0, 0, '', { fontFamily, fontSize: '8px', color: palette.g }).setOrigin(0.5, 0);
-      this.container.add([image, label, sub]);
-      this.nodes[id] = { image, label, sub, x: 0, y: 0, size: 12 + planetOrder.indexOf(id) * 5, signature: '' };
+      const weatherIcon = scene.add.image(0, 0, 'icon_sun').setVisible(false);
+      this.container.add([image, label, sub, weatherIcon]);
+      this.nodes[id] = { image, label, sub, weatherIcon, x: 0, y: 0, size: 12 + planetOrder.indexOf(id) * 5, signature: '' };
     }
     this.marker = scene.add.image(0, 0, 'miniShip').setOrigin(0.5, 1);
     this.ring = scene.add.graphics();
@@ -52,6 +53,7 @@ export class GalaxyRenderer {
       node.image.setPosition(node.x, node.y);
       node.label.setPosition(node.x, node.y + node.size + 8);
       node.sub.setPosition(node.x, node.y + node.size + 18);
+      node.weatherIcon.setPosition(node.x + node.size + 6, node.y - node.size);
     }
     this.drawRoutes();
   }
@@ -103,6 +105,10 @@ export class GalaxyRenderer {
       node.image.setAlpha(visited || id === info.current ? 1 : 0.75);
       node.sub.setText(visited ? Math.round(life * 100) + '%' : 'sin visitar');
       node.sub.setColor(visited ? palette.g : palette.s);
+      const w = info.weatherByPlanet ? info.weatherByPlanet[id] : null;
+      const kind = w ? (w.kind !== 'clear' ? w.kind : w.warned ? w.next : null) : null;
+      node.weatherIcon.setVisible(Boolean(kind) && (w.kind !== 'clear' || Math.floor(this.time * 3) % 2 === 0));
+      if (kind) node.weatherIcon.setTexture('icon_' + kind);
     }
     if (!this.selected) this.selected = info.current;
     this.drawRing(this.selected);

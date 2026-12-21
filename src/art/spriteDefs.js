@@ -316,6 +316,14 @@ export const spriteDefs = {
 
   soilDry: { outline: true, rows: ['.TtTTtTTtTTtT.', 'tmtTmtTmtTmtmt', 'mmMmmMmmMmmMmm'] },
   soilWet: { outline: true, rows: ['.mMmmBmmMmmMm.', 'MKMmKMmKMmKMKM', 'KKKKKKKKKKKKKK'] },
+  cloudRain: {
+    outline: true,
+    rows: ['....zzzz......', '..zzzzzzzz.zz.', '.zzzzzzzzzzzzz', 'zzWzzzzzzzzzzW', 'WWWWzzzzzWWWWW', '.WWWWWWWWWWWW.'],
+  },
+  cloudDust: {
+    outline: true,
+    rows: ['....TTTT......', '..TTTTTTTT.TT.', '.TTTTTTTTTTTTT', 'TTtTTTTTTTTTTt', 'tttTTTTTTttttt', '.tttttttttttt.'],
+  },
   rockA: { outline: true, rows: ['..sss...', '.szzsss.', 'szssssSs', 'sssssSSS'] },
   rockB: { outline: true, rows: ['.ss..', 'szsS.', 'ssSSs'] },
   tuft: { outline: false, rows: ['.g.g.', 'gGgGg'] },
@@ -356,6 +364,9 @@ export const iconDefs = {
   basket: ['.m..m.', 'mTTTTm', 'TtTtTt', 'tTtTtT', '.tttt.'],
   star: ['..y..', '.yYy.', 'yYYYy', '.yyy.', 'y...y'],
   lock: ['.sss.', 's...s', 'zzzzz', 'zzkzz', 'zzzzz'],
+  sun: ['y.y.y', '.yYy.', 'yYYYy', '.yYy.', 'y.y.y'],
+  rain: ['.zzz.', 'zzzzz', 'WWWWW', 'b.b.b', '.b.b.'],
+  dust: ['.TTT.', 'TTtTT', 'ttttt', '.t.t.', 't.t.t'],
   close: ['w...w', '.w.w.', '..w..', '.w.w.', 'w...w'],
 };
 
@@ -418,5 +429,7 @@ export const miniDefs = {
   miniShip: ['...w...', '..wbw..', '.wwwww.', 'rrrrrrr', '.wwwww.', '.s...s.'],
   miniBot: ['zbz', '.s.'],
   miniTank: ['zbz', 'bbb', 's.s'],
+  miniCloudRain: ['.zzz..', 'zzzzzz', 'WWWWWW'],
+  miniCloudDust: ['.TTT..', 'TTTTTT', 'tttttt'],
   miniWilt: ['.t.t.', 'tmtmt', '.tmt.', '..m..'],
 };

@@ -56,6 +56,16 @@ const presets = {
     { type: 'triangle', from: 784, duration: 0.1, delay: 0.2, volume: 0.25 },
     { type: 'triangle', from: 1047, duration: 0.3, delay: 0.3, volume: 0.25 },
   ],
+  forecast: [
+    { type: 'sine', from: 660, duration: 0.12, volume: 0.15 },
+    { type: 'sine', from: 880, duration: 0.18, delay: 0.14, volume: 0.15 },
+  ],
+  rainStart: [
+    { noise: true, duration: 0.8, volume: 0.2, filter: 1800 },
+    { type: 'sine', from: 523, to: 784, duration: 0.4, delay: 0.1, volume: 0.12 },
+  ],
+  rainTick: [{ noise: true, duration: 0.35, volume: 0.06, filter: 2600 }],
+  dustStart: [{ noise: true, duration: 1.1, volume: 0.25, filter: 700 }],
   launch: [
     { noise: true, duration: 0.9, volume: 0.3, filter: 900 },
     { type: 'sawtooth', from: 80, to: 300, duration: 0.9, volume: 0.12 },

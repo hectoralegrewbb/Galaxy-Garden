@@ -28,6 +28,8 @@ export class HudScene extends Phaser.Scene {
     this.planetName = makeText(this, 0, 0, '', { color: palette.w });
     this.lifeText = makeText(this, 0, 0, '', { color: palette.l });
     this.leaf = this.add.image(0, 0, 'icon_leaf');
+    this.weatherIcon = this.add.image(0, 0, 'icon_sun');
+    this.weatherText = makeText(this, 0, 0, '', { color: palette.b });
     this.zoomOutBtn = new PixelButton(this, { width: 20, height: 19, text: '-', onPress: () => this.bus.emit('cmd:zoom', 1) });
     this.zoomInBtn = new PixelButton(this, { width: 20, height: 19, text: '+', onPress: () => this.bus.emit('cmd:zoom', -1) });
     this.soundBtn = new PixelButton(this, {
@@ -133,10 +135,12 @@ export class HudScene extends Phaser.Scene {
     this.planetName.setPosition(lifeX + 4, lifeY + 3);
     this.leaf.setPosition(lifeX + 6, lifeY + 18);
     this.lifeText.setPosition(lifeX + lifeW - 30, lifeY + 14);
+    this.weatherIcon.setPosition(lifeX + 7, lifeY + 31);
+    this.weatherText.setPosition(lifeX + 14, lifeY + 27);
     this.drawer.layout(width, height, this.controls.reservedBottom());
     this.controls.layout(width, height);
     this.keyHint.setPosition(5, height - 58).setVisible(!portrait && !this.controls.touchMode);
-    this.notices.layout(width, height, portrait ? 62 : 40);
+    this.notices.layout(width, height, portrait ? 76 : 48);
     this.lifeDrawn = false;
   }
 
@@ -154,7 +158,7 @@ export class HudScene extends Phaser.Scene {
     const { x, y, w } = this.lifeBox;
     const g = this.lifeGraphics;
     g.clear();
-    drawPanel(g, x, y, w, 25, uiColors.panel, { light: uiColors.panelLight });
+    drawPanel(g, x, y, w, 37, uiColors.panel, { light: uiColors.panelLight });
     const barX = x + 14;
     const barW = w - 50;
     g.fillStyle(uiColors.border, 1);
@@ -181,11 +185,32 @@ export class HudScene extends Phaser.Scene {
       this.lifeDrawn = true;
     }
     this.refreshStatsLight();
+    this.refreshWeather(frame ? frame.weather : null);
     this.controls.update(frame, this.mode === 'galaxy');
     this.zoomOutBtn.setEnabled(this.mode !== 'galaxy');
     this.zoomInBtn.setEnabled(this.mode !== 'surface');
     this.drawer.container.setVisible(this.mode === 'surface');
     this.notices.update(dt);
+  }
+
+  refreshWeather(weather) {
+    if (!weather) return;
+    const names = { rain: 'Lluvia', dust: 'Polvo' };
+    const seconds = Math.max(0, Math.ceil(weather.timeLeft));
+    let text = 'Despejado';
+    let icon = 'icon_sun';
+    let color = palette.y;
+    if (weather.kind !== 'clear') {
+      text = names[weather.kind] + ' ' + seconds + 's';
+      icon = 'icon_' + weather.kind;
+      color = weather.kind === 'rain' ? palette.b : palette.T;
+    } else if (weather.warned) {
+      text = names[weather.next] + ' en ' + seconds + 's';
+      icon = 'icon_' + weather.next;
+      color = palette.e;
+    }
+    if (this.weatherText.text !== text) this.weatherText.setText(text).setColor(color);
+    if (this.weatherIcon.texture.key !== icon) this.weatherIcon.setTexture(icon);
   }
 
   refreshStatsLight() {
