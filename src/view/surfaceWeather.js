@@ -1,3 +1,4 @@
+import { colorKey } from '../art/textureFactory.js';
 // Clima en la vista de superficie: nubes que pasan, gotas que caen hacia el planeta y polvo que vuela.
 // Todo vive dentro del contenedor del planeta, asi gira con el y queda en la misma grilla de pixeles.
 import { polarToLocal } from '../model/planetLayout.js';
@@ -24,14 +25,15 @@ export class SurfaceWeather {
     this.spawnTimer = 0;
   }
 
-  obtain(list, key, tint) {
+  obtain(list, width, height, color) {
+    const key = colorKey(this.scene, color, width, height);
     const item = list.find((p) => !p.alive);
     if (item) {
       item.alive = true;
-      item.image.setVisible(true).setTexture(key).setTint(tint);
+      item.image.setVisible(true).setTexture(key);
       return item;
     }
-    const image = this.scene.make.image({ key }, false).setTint(tint);
+    const image = this.scene.make.image({ key }, false);
     this.container.add(image);
     const fresh = { image, alive: true };
     list.push(fresh);
@@ -59,23 +61,21 @@ export class SurfaceWeather {
       while (this.spawnTimer > 1 / perSecond) {
         this.spawnTimer -= 1 / perSecond;
         if (this.drops.filter((d) => d.alive).length >= maxDrops) break;
-        const drop = this.obtain(this.drops, 'px1', Math.random() < 0.3 ? 0xd8f2ff : 0x6cb6f0);
+        const drop = this.obtain(this.drops, 1, 3, Math.random() < 0.3 ? 0xd8f2ff : 0x6cb6f0);
         drop.angle = view.camAngle + (Math.random() * 2 - 1) * view.arc;
         drop.dist = this.radius + 58 + Math.random() * 20;
         drop.speed = 95 + Math.random() * 30;
-        drop.image.setScale(1, 3);
       }
     } else if (view.kind === 'dust' && view.intensity > 0) {
       const perSecond = 55 * view.intensity;
       while (this.spawnTimer > 1 / perSecond) {
         this.spawnTimer -= 1 / perSecond;
         if (this.motes.filter((m) => m.alive).length >= maxMotes) break;
-        const mote = this.obtain(this.motes, 'px1', Math.random() < 0.5 ? 0xe2bd84 : 0xb9854f);
+        const mote = this.obtain(this.motes, Math.random() < 0.4 ? 3 : 2, 1, Math.random() < 0.5 ? 0xe2bd84 : 0xb9854f);
         mote.angle = view.camAngle - view.arc * 1.05;
         mote.dist = this.radius + 2 + Math.random() * 60;
         mote.speed = (70 + Math.random() * 50) / this.radius;
         mote.life = 0;
-        mote.image.setScale(Math.random() < 0.4 ? 3 : 2, 1);
       }
     } else {
       this.spawnTimer = 0;

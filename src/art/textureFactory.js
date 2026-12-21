@@ -54,11 +54,51 @@ function makeSquare(scene, key, size, color) {
   addCanvas(scene, key, canvas);
 }
 
+// Pixel de color solido (las RenderTexture no respetan el tinte, asi que cada color es su propia textura)
+export function colorKey(scene, color, width = 1, height = 1) {
+  const hex = color.toString(16).padStart(6, '0');
+  const key = 'c_' + hex + '_' + width + 'x' + height;
+  if (!scene.textures.exists(key)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#' + hex;
+    ctx.fillRect(0, 0, width, height);
+    scene.textures.addCanvas(key, canvas);
+  }
+  return key;
+}
+
+// Version marchita de un sprite: mas marron y apagada, con el mismo contorno
+function makeWilted(scene, key) {
+  const source = scene.textures.get(key).getSourceImage();
+  const canvas = document.createElement('canvas');
+  canvas.width = source.width;
+  canvas.height = source.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(source, 0, 0);
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = image.data;
+  const outline = [0x2b, 0x21, 0x35];
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3] || (d[i] === outline[0] && d[i + 1] === outline[1] && d[i + 2] === outline[2])) continue;
+    d[i] = Math.round(d[i] * 0.45 + 0xb9 * 0.55 * 0.9);
+    d[i + 1] = Math.round(d[i + 1] * 0.45 + 0x85 * 0.55 * 0.9);
+    d[i + 2] = Math.round(d[i + 2] * 0.45 + 0x4f * 0.55 * 0.9);
+  }
+  ctx.putImageData(image, 0, 0);
+  addCanvas(scene, key + '_wilt', canvas);
+}
+
 export function buildTextures(scene) {
   for (const [key, def] of Object.entries(spriteDefs)) addCanvas(scene, key, rowsToCanvas(def.rows, def.outline));
   for (const [key, rows] of Object.entries(iconDefs)) addCanvas(scene, 'icon_' + key, rowsToCanvas(rows, true));
   for (const [key, rows] of Object.entries(bigIconDefs)) addCanvas(scene, key, rowsToCanvas(rows, true));
   for (const [key, rows] of Object.entries(miniDefs)) addCanvas(scene, key, rowsToCanvas(rows, false));
+  ['sprout', 'radish1', 'radish2', 'carrot1', 'carrot2', 'tomato1', 'tomato2', 'sunflower1', 'sunflower2', 'appleTree1', 'appleTree2'].forEach((key) =>
+    makeWilted(scene, key),
+  );
   makeSquare(scene, 'px1', 1, '#ffffff');
   makeSquare(scene, 'px2', 2, '#ffffff');
   makeSquare(scene, 'px3', 3, '#ffffff');

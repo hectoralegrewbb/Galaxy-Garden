@@ -1,3 +1,4 @@
+import { colorKey } from '../art/textureFactory.js';
 // Particulas chiquitas dentro del contenedor del planeta. La "gravedad" apunta al centro del planeta.
 
 
@@ -23,8 +24,9 @@ export class WorldParticles {
     const nx = x / dist;
     const ny = y / dist;
     for (let i = 0; i < count; i += 1) {
-      const image = this.obtain(options.key || 'px1');
-      image.setTint(Array.isArray(options.color) ? options.color[i % options.color.length] : options.color);
+      const color = Array.isArray(options.color) ? options.color[i % options.color.length] : options.color;
+      const size = options.key === 'px2' ? 2 : 1;
+      const image = this.obtain(colorKey(this.scene, color, size, size));
       image.setPosition(x, y);
       const spread = (Math.random() - 0.5) * (options.spread ?? 1.6);
       const speed = (options.speed ?? 40) * (0.6 + Math.random() * 0.6);

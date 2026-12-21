@@ -4,6 +4,7 @@ import { planets } from '../config/planets.js';
 import { paintPlanet } from '../art/planetPainter.js';
 import { polarToLocal } from '../model/planetLayout.js';
 import { lifeSampler, lifeSignature } from './lifeField.js';
+import { colorKey } from '../art/textureFactory.js';
 
 export class PlanetViewRenderer {
   constructor(scene, planetId, layout, options = {}) {
@@ -24,7 +25,7 @@ export class PlanetViewRenderer {
     this.container.add([this.ship, this.tank, ...this.cropIcons, this.farmer]);
     this.clouds = Array.from({ length: 7 }, (_, i) => {
       const image = scene.add.image(0, 0, 'miniCloudRain').setVisible(false);
-      const drop = scene.add.image(0, 0, 'px1').setTint(0x6cb6f0).setVisible(false);
+      const drop = scene.add.image(0, 0, colorKey(scene, 0x6cb6f0)).setVisible(false);
       this.container.add([image, drop]);
       return { image, drop, angle: (i / 7) * Math.PI * 2, lift: 11 + (i % 3) * 3 };
     });

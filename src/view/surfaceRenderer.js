@@ -10,7 +10,6 @@ import { WorldParticles } from './worldParticles.js';
 import { lifeSampler, lifeSignature } from './lifeField.js';
 import { SurfaceWeather } from './surfaceWeather.js';
 
-const wiltTint = 0xc9a477;
 
 export class SurfaceRenderer {
   constructor(scene, planetId, layout) {
@@ -129,7 +128,8 @@ export class SurfaceRenderer {
         return;
       }
       const crop = crops[state.crop];
-      image.setVisible(true).setTexture(crop.sprites[state.stage]);
+      const spriteKey = crop.sprites[state.stage];
+      image.setVisible(true).setTexture(state.wilted && this.scene.textures.exists(spriteKey + '_wilt') ? spriteKey + '_wilt' : spriteKey);
       if (this.lastStages[i] !== state.stage) {
         if (this.lastStages[i] >= 0 || state.stage === 0) this.pop(image);
         this.lastStages[i] = state.stage;
@@ -137,8 +137,6 @@ export class SurfaceRenderer {
       const sway = isRipe(state) ? Math.sin(this.time * 2.2 + i) * 0.06 : 0;
       const droop = state.wilted ? 0.18 * (i % 2 ? 1 : -1) : 0;
       image.setRotation(plot.angle + sway + droop);
-      if (state.wilted) image.setTint(wiltTint);
-      else image.clearTint();
       if (isRipe(state) && Math.random() < 0.02) {
         const top = polarToLocal(plot.angle, this.radius + image.height * 0.7);
         this.particles.burst(top.x, top.y, { color: [0xffe98a, 0xffffff], count: 1, speed: 12, gravity: -10, life: 0.7 });
