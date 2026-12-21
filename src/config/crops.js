@@ -15,6 +15,7 @@ export const crops = {
     sprites: ['sprout', 'radish1', 'radish2', 'radish3'],
     mini: ['miniSprout', 'miniGrow', 'miniGrow', 'miniRadish'],
     icon: 'radish',
+    bigIcon: 'radish3',
   },
   carrot: {
     id: 'carrot',
@@ -30,6 +31,7 @@ export const crops = {
     sprites: ['sprout', 'carrot1', 'carrot2', 'carrot3'],
     mini: ['miniSprout', 'miniGrow', 'miniGrow', 'miniCarrot'],
     icon: 'carrot',
+    bigIcon: 'carrot3',
   },
   tomato: {
     id: 'tomato',
@@ -45,6 +47,7 @@ export const crops = {
     sprites: ['sprout', 'tomato1', 'tomato2', 'tomato3'],
     mini: ['miniSprout', 'miniGrow', 'miniGrow', 'miniTomato'],
     icon: 'tomato',
+    bigIcon: 'tomato3',
   },
   sunflower: {
     id: 'sunflower',
@@ -60,6 +63,7 @@ export const crops = {
     sprites: ['sprout', 'sunflower1', 'sunflower2', 'sunflower3'],
     mini: ['miniSprout', 'miniGrow', 'miniGrow', 'miniSunflower'],
     icon: 'sunflower',
+    bigIcon: 'sunflower3',
   },
   apple: {
     id: 'apple',
@@ -75,6 +79,7 @@ export const crops = {
     sprites: ['sprout', 'appleTree1', 'appleTree2', 'appleTree3'],
     mini: ['miniSprout', 'miniApple1', 'miniApple2', 'miniApple3'],
     icon: 'apple',
+    bigIcon: 'bigApple',
   },
 };
 

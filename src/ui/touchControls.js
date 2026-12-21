@@ -9,12 +9,12 @@ export class TouchControls {
     this.ctx = ctx;
     const c = ctx.controls;
     const hold = (key) => ({ onDown: () => (c[key] = true), onUp: () => (c[key] = false) });
-    this.left = new PixelButton(scene, { width: 30, height: 28, icon: 'icon_arrowLeft', iconScale: 2, ...hold('left') });
-    this.right = new PixelButton(scene, { width: 30, height: 28, icon: 'icon_arrowRight', iconScale: 2, ...hold('right') });
+    this.left = new PixelButton(scene, { width: 30, height: 28, icon: 'bigLeft', ...hold('left') });
+    this.right = new PixelButton(scene, { width: 30, height: 28, icon: 'bigRight', ...hold('right') });
     this.jump = new PixelButton(scene, {
       width: 24,
       height: 22,
-      icon: 'icon_arrowUp',
+      icon: 'bigUp',
       fill: uiColors.yellow,
       dark: uiColors.yellowDark,
       fireOnDown: true,
@@ -23,8 +23,7 @@ export class TouchControls {
     this.action = new PixelButton(scene, {
       width: 36,
       height: 34,
-      icon: 'icon_hand',
-      iconScale: 2,
+      icon: 'bigHand',
       fill: uiColors.green,
       dark: uiColors.greenDark,
       fireOnDown: true,
@@ -70,7 +69,7 @@ export class TouchControls {
     this.label.setVisible(!modeIsGalaxy);
     if (action.kind !== this.lastKind) {
       this.lastKind = action.kind;
-      this.action.setIcon(action.icon || 'icon_hand');
+      this.action.setIcon(action.bigIcon || 'bigHand');
       this.action.setEnabled(usable);
       this.label.setText(actionLabels[action.kind] || '');
       if (usable) {

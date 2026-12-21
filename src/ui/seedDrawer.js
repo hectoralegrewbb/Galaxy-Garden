@@ -5,7 +5,8 @@ import { palette } from '../art/palette.js';
 import { isCropUnlocked } from '../model/gameState.js';
 import { drawPanel, makeText, uiColors } from './pixelUi.js';
 
-const slotSize = 22;
+const slotW = 32;
+const slotH = 18;
 const storageKey = 'galaxyGarden.drawer';
 
 export class SeedDrawer {
@@ -21,7 +22,7 @@ export class SeedDrawer {
       const g = scene.add.graphics();
       const icon = scene.add.image(0, 0, 'icon_' + crops[id].icon);
       const count = makeText(scene, 0, 0, '', { size: 8, color: palette.w });
-      const zone = scene.add.zone(0, 0, slotSize, slotSize).setOrigin(0).setInteractive();
+      const zone = scene.add.zone(0, 0, slotW, slotH).setOrigin(0).setInteractive();
       zone.on('pointerdown', () => this.choose(id));
       this.panel.add([g, icon, count, zone]);
       return { id, g, icon, count, zone };
@@ -73,19 +74,19 @@ export class SeedDrawer {
     this.vertical = height > width;
     const n = this.slots.length;
     const pad = 3;
-    this.panelW = this.vertical ? slotSize + pad * 2 : n * slotSize + pad * 2;
-    this.panelH = this.vertical ? n * slotSize + pad * 2 : slotSize + pad * 2;
+    this.panelW = this.vertical ? slotW + pad * 2 : n * slotW + pad * 2;
+    this.panelH = this.vertical ? n * slotH + pad * 2 : slotH + pad * 2;
     this.tabW = this.vertical ? 14 : 26;
     this.tabH = this.vertical ? 26 : 14;
     this.anchorY = this.vertical ? Math.round(height * 0.5 - this.panelH / 2) : height - this.panelH - bottomReserved;
     drawPanel(this.panelGraphics, 0, 0, this.panelW, this.panelH, uiColors.panel, { light: uiColors.panelLight });
     this.slots.forEach((slot, i) => {
-      const sx = this.vertical ? pad : pad + i * slotSize;
-      const sy = this.vertical ? pad + i * slotSize : pad;
+      const sx = this.vertical ? pad : pad + i * slotW;
+      const sy = this.vertical ? pad + i * slotH : pad;
       slot.x = sx;
       slot.y = sy;
-      slot.icon.setPosition(sx + slotSize / 2, sy + slotSize / 2 - 2);
-      slot.count.setPosition(sx + slotSize - 9, sy + slotSize - 10);
+      slot.icon.setPosition(sx + 8, sy + slotH / 2);
+      slot.count.setPosition(sx + 15, sy + 5);
       slot.zone.setPosition(sx, sy);
     });
     this.tabGraphics.clear();
@@ -140,14 +141,13 @@ export class SeedDrawer {
       slot.g.clear();
       if (selected) {
         slot.g.fillStyle(uiColors.yellow, 1);
-        slot.g.fillRect(slot.x, slot.y, slotSize, slotSize);
+        slot.g.fillRect(slot.x, slot.y, slotW, slotH);
         slot.g.fillStyle(uiColors.panelLight, 1);
-        slot.g.fillRect(slot.x + 2, slot.y + 2, slotSize - 4, slotSize - 4);
+        slot.g.fillRect(slot.x + 1, slot.y + 1, slotW - 2, slotH - 2);
       }
       slot.icon.setTexture(unlocked ? 'icon_' + crops[slot.id].icon : 'icon_lock');
       slot.icon.setAlpha(unlocked && count > 0 ? 1 : 0.45);
       slot.count.setText(unlocked ? String(Math.min(99, count)) : '');
-      slot.count.setX(slot.x + slotSize - 1 - slot.count.width);
     });
     this.tabIcon.setTexture('icon_' + crops[state.selectedCrop].icon);
   }

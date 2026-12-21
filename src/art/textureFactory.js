@@ -1,6 +1,6 @@
 // Convierte los sprites de texto en texturas de Phaser, con contorno automatico.
 import { palette } from './palette.js';
-import { spriteDefs, iconDefs, miniDefs } from './spriteDefs.js';
+import { spriteDefs, iconDefs, miniDefs, bigIconDefs } from './spriteDefs.js';
 
 const outlineColor = palette.k;
 
@@ -57,6 +57,7 @@ function makeSquare(scene, key, size, color) {
 export function buildTextures(scene) {
   for (const [key, def] of Object.entries(spriteDefs)) addCanvas(scene, key, rowsToCanvas(def.rows, def.outline));
   for (const [key, rows] of Object.entries(iconDefs)) addCanvas(scene, 'icon_' + key, rowsToCanvas(rows, true));
+  for (const [key, rows] of Object.entries(bigIconDefs)) addCanvas(scene, key, rowsToCanvas(rows, true));
   for (const [key, rows] of Object.entries(miniDefs)) addCanvas(scene, key, rowsToCanvas(rows, false));
   makeSquare(scene, 'px1', 1, '#ffffff');
   makeSquare(scene, 'px2', 2, '#ffffff');

@@ -59,6 +59,7 @@ export class HudScene extends Phaser.Scene {
     this.layout();
     this.refreshStats();
     this.setMode('surface');
+    this.time.delayedCall(16000, () => this.tweens.add({ targets: this.keyHint, alpha: 0, duration: 800 }));
   }
 
   bindBus() {

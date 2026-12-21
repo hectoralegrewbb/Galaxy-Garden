@@ -80,8 +80,8 @@ export class ShipMenu {
     const blocker = scene.add.zone(0, 0, panelW, panelH).setOrigin(0).setInteractive();
     this.panel.add([blocker, g]);
     const title = makeText(scene, 8, 7, 'NAVE', { color: palette.y });
-    this.moneyText = makeText(scene, 46, 7, '', { color: palette.Y });
-    const coin = scene.add.image(40, 10, 'icon_coin');
+    this.moneyText = makeText(scene, 58, 7, '', { color: palette.Y });
+    const coin = scene.add.image(51, 10, 'icon_coin');
     const closeBtn = new PixelButton(scene, { width: 18, height: 16, icon: 'icon_close', fill: uiColors.red, dark: 0xa83440, onPress: () => this.close() });
     closeBtn.setPosition(panelW - 22, 3);
     this.panel.add([title, coin, this.moneyText, closeBtn.container]);
@@ -190,10 +190,10 @@ export class ShipMenu {
         let done = false;
         if (entry.id === 'bigCan' && state.canCapacity >= 10) done = true;
         if (entry.id === 'waterBot') extra = ' ' + planet.bots + '/' + item.maxPerPlanet;
+        if (entry.id === 'fuel') extra = ' tenés ' + state.fuel;
         if (entry.id === 'waterBot' && planet.bots >= item.maxPerPlanet) done = true;
-        if (entry.id === 'fuel') extra = ' x' + state.fuel;
-        row.name.setText(item.name + extra);
-        row.detail.setText(!unlocked ? 'vida ' + Math.round(item.unlockLife * 100) + '%' : done ? 'listo' : '$' + item.price);
+        row.name.setText(item.name);
+        row.detail.setText(!unlocked ? 'vida ' + Math.round(item.unlockLife * 100) + '%' : done ? 'listo' + extra : '$' + item.price + extra);
         row.detail.setColor(unlocked && !done ? palette.y : palette.s);
         row.icon.setTexture(unlocked ? 'icon_' + item.icon : 'icon_lock');
         row.buttons[0].setEnabled(unlocked && !done && state.money >= item.price);

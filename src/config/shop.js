@@ -11,7 +11,7 @@ export const shopItems = {
   },
   waterBot: {
     id: 'waterBot',
-    name: 'Robot regador',
+    name: 'Robot riego',
     detail: 'riega solo las secas',
     price: 140,
     icon: 'robot',

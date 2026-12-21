@@ -359,6 +359,50 @@ export const iconDefs = {
   close: ['w...w', '.w.w.', '..w..', '.w.w.', 'w...w'],
 };
 
+// Iconos grandes para los botones tactiles (a escala 1, igual que el resto del arte)
+export const bigIconDefs = {
+  bigCan: [
+    '............b.',
+    '...sss.....b.b',
+    '..s...s...b...',
+    '..zzzzzzzzb...',
+    '.zzbbbbbbzz...',
+    'szzbibbbbzz...',
+    's.zbbbbbbz....',
+    '..zbbbbbbz....',
+    '..zBBBBBBz....',
+    '...zzzzzz.....',
+  ],
+  bigSeed: [
+    '...mm.....',
+    '..m..m....',
+    '..TTTT....',
+    '.TTTTTT...',
+    'TTgTTTTT..',
+    'TgGgTTTT..',
+    'TTgTTlTT..',
+    'TTGTlGlT..',
+    'TTTTTGTT..',
+    '.TTTTTT...',
+  ],
+  bigShip: [
+    '....ww....',
+    '...wbbw...',
+    '..wbibbw..',
+    '.wzzzzzzw.',
+    'rrrrrrrrrr',
+    '.wwwwwwww.',
+    '.s......s.',
+    'ss......ss',
+  ],
+  bigApple: ['....m....', '...mg....', '.rrrgrrr.', 'rYrrrrrrR', 'rYrrrrrrR', 'rrrrrrrrR', 'rrrrrrrRR', '.rrrrrRR.', '..RRRRR..'],
+  bigDropEmpty: ['...s...', '..s.s..', '.s...s.', 's.....s', 's.....s', 's.....s', '.s...s.', '..sss..'],
+  bigHand: ['..w.w.....', '.ww.ww.w..', '.ww.ww.ww.', '.ww.ww.ww.', '.wwwwwwww.', 'wwwwwwwww.', 'wwwwwwwww.', '.wwwwwww..', '..wwwww...'],
+  bigLeft: ['....ww', '...www', '..wwww', '.wwwww', 'wwwwww', '.wwwww', '..wwww', '...www', '....ww'],
+  bigRight: ['ww....', 'www...', 'wwww..', 'wwwww.', 'wwwwww', 'wwwww.', 'wwww..', 'www...', 'ww....'],
+  bigUp: ['....w....', '...www...', '..wwwww..', '.wwwwwww.', 'wwwwwwwww', '...www...', '...www...'],
+};
+
 // Iconos minis para la vista de planeta completo (sin contorno automatico, ya son chiquitos)
 export const miniDefs = {
   miniSprout: ['.l.', 'lgl', '.G.'],

@@ -38,12 +38,13 @@ export class SurfaceRenderer {
     this.structures = layout.structures.map((s) =>
       this.place(scene.make.image({ key: s.kind }, false).setOrigin(0.5, 1), s.angle, s.kind === 'ship' ? -3 : -1),
     );
+    this.farmerImage = scene.make.image({ key: 'farmerIdle0' }, false).setOrigin(0.5, 1);
+    this.container.add(this.farmerImage);
     this.cropImages = layout.plots.map((plot) => this.place(scene.make.image({ key: 'sprout' }, false).setOrigin(0.5, 1).setVisible(false), plot.angle, -2));
     this.thirstIcons = layout.plots.map(() => scene.make.image({ key: 'icon_drop' }, false).setVisible(false));
     this.botImages = [];
-    this.farmerImage = scene.make.image({ key: 'farmerIdle0' }, false).setOrigin(0.5, 1);
     this.bubble = scene.make.image({ key: 'icon_hand' }, false).setVisible(false);
-    this.container.add([...this.thirstIcons, this.farmerImage, this.bubble]);
+    this.container.add([...this.thirstIcons, this.bubble]);
     this.particles = new WorldParticles(scene, this.container);
     this.lastStages = layout.plots.map(() => -1);
   }
@@ -84,7 +85,7 @@ export class SurfaceRenderer {
   setBots(count) {
     while (this.botImages.length < count) {
       const image = this.scene.make.image({ key: 'waterBot0' }, false);
-      this.container.addAt(image, this.container.getIndex(this.farmerImage));
+      this.container.addAt(image, this.container.getIndex(this.bubble));
       this.botImages.push(image);
     }
   }
