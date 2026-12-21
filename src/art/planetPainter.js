@@ -1,4 +1,4 @@
-// Pinta el disco del planeta pixel por pixel. Solo usa anillos solidos (sin tramas finas)
+// Pinta la cara del planeta pixel por pixel. Solo usa manchas y anillos solidos (sin tramas finas)
 // para que al girar no aparezcan parpadeos.
 import { planetColors, hexToRgb, mixHex } from './palette.js';
 
@@ -12,17 +12,50 @@ function surfaceRamp(life, dryTop) {
   return [hexToRgb(pick(0)), hexToRgb(pick(1)), hexToRgb(pick(2))];
 }
 
-function hash(n) {
-  const x = Math.sin(n * 127.1) * 43758.5453;
-  return x - Math.floor(x);
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-// lifeAt(angle) -> 0..1. options: { band, atmosphere (0..1), atmosphereThickness, buckets }
+function shade(rgb, k) {
+  return rgb.map((v) => Math.min(255, Math.round(v * k)));
+}
+
+// Manchas de la cara: crateres y parches que reverdecen con la vida del planeta
+function makeSpots(radius, band, seed) {
+  const rng = makeRng(seed);
+  const spots = [];
+  const inner = radius - band - 3;
+  const craterCount = Math.max(3, Math.round(radius / 14));
+  for (let i = 0; i < craterCount; i += 1) {
+    const r = Math.max(2, Math.round(inner * (0.07 + rng() * 0.12)));
+    const dist = rng() * (inner - r - 2);
+    const angle = rng() * tau;
+    spots.push({ kind: 'crater', x: Math.sin(angle) * dist, y: -Math.cos(angle) * dist, r });
+  }
+  const patchCount = Math.max(4, Math.round(radius / 9));
+  for (let i = 0; i < patchCount; i += 1) {
+    const r = Math.max(2, Math.round(inner * (0.1 + rng() * 0.2)));
+    const dist = rng() * (inner - r * 0.5);
+    const angle = rng() * tau;
+    spots.push({ kind: 'patch', x: Math.sin(angle) * dist, y: -Math.cos(angle) * dist, r, threshold: 0.05 + (i / patchCount) * 0.8 });
+  }
+  return spots;
+}
+
+// lifeAt(angle) -> 0..1. options: { band, atmosphere, atmosphereThickness, buckets, dryTop, planetLife, seed }
 export function paintPlanet(radius, lifeAt, options = {}) {
   const band = options.band ?? 7;
   const atmo = options.atmosphere ?? 0;
   const atmoThick = options.atmosphereThickness ?? 10;
   const buckets = options.buckets ?? Math.max(48, Math.round(radius * 1.2));
+  const dryTop = options.dryTop || planetColors.dryTop;
+  const planetLife = options.planetLife ?? 0;
   const pad = atmoThick + 3;
   const size = Math.ceil((radius + pad) * 2);
   const center = size / 2;
@@ -37,15 +70,22 @@ export function paintPlanet(radius, lifeAt, options = {}) {
   const crackAt = [];
   for (let b = 0; b < buckets; b += 1) {
     const life = lifeAt(((b + 0.5) / buckets) * tau);
-    ramps.push(surfaceRamp(life, options.dryTop || planetColors.dryTop));
-    crackAt.push(life < 0.25 && hash(b + radius) > 0.55);
+    ramps.push(surfaceRamp(life, dryTop));
+    crackAt.push(life < 0.25 && Math.abs(Math.sin(b * 12.9898 + radius) * 43758.5) % 1 > 0.6);
   }
-  const crust = planetColors.crust.map(hexToRgb);
-  const core = hexToRgb(planetColors.core);
+  const faceDry = hexToRgb(dryTop[1]);
+  const faceLife = Math.min(1, planetLife * 0.8);
+  const face = hexToRgb(
+    faceLife < 0.5 ? mixHex(dryTop[1], planetColors.midTop[1], faceLife * 2) : mixHex(planetColors.midTop[1], planetColors.greenTop[1], (faceLife - 0.5) * 2),
+  );
+  const patchGreen = hexToRgb(planetColors.greenTop[1]);
+  const patchGreenLight = hexToRgb(planetColors.greenTop[0]);
+  const crater = shade(faceDry, 0.8);
+  const craterLip = shade(faceDry, 1.12);
   const outline = hexToRgb('#2b2135');
   const crack = hexToRgb(planetColors.crack);
   const sky = hexToRgb('#b8e4ff');
-  const crustDepth = Math.max(4, radius * 0.22);
+  const spots = makeSpots(radius, band, options.seed ?? Math.round(radius * 7));
 
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
@@ -57,27 +97,30 @@ export function paintPlanet(radius, lifeAt, options = {}) {
       let alpha = 255;
       if (dist < radius) {
         const depth = radius - dist;
-        let angle = Math.atan2(dx, -dy);
-        if (angle < 0) angle += tau;
-        const bucket = Math.min(buckets - 1, Math.floor((angle / tau) * buckets));
         if (depth < band) {
+          let angle = Math.atan2(dx, -dy);
+          if (angle < 0) angle += tau;
+          const bucket = Math.min(buckets - 1, Math.floor((angle / tau) * buckets));
           const ramp = ramps[bucket];
           color = depth < 2 ? ramp[0] : depth < band - 2 ? ramp[1] : ramp[2];
           if (crackAt[bucket] && depth >= 2 && depth < band - 1) color = crack;
-        } else if (depth < band + crustDepth) {
-          const k = Math.floor(((depth - band) / crustDepth) * 3);
-          color = crust[Math.min(2, k)];
-        } else if (dist > radius * 0.35) {
-          color = crust[3];
         } else {
-          color = core;
+          color = face;
+          for (const s of spots) {
+            const sd = Math.hypot(dx - s.x, dy - s.y);
+            if (sd > s.r) continue;
+            if (s.kind === 'crater') color = sd > s.r - 1.2 ? craterLip : crater;
+            else if (planetLife >= s.threshold) color = sd < s.r * 0.45 ? patchGreenLight : patchGreen;
+          }
+          const inner = depth - band;
+          if (inner < 2) color = shade(color, 0.72);
+          else if (inner < 5) color = shade(color, 0.86);
         }
       } else if (dist < radius + 1.1) {
         color = outline;
       } else if (atmo > 0 && dist < radius + 1 + atmoThick) {
-        const t = (dist - radius - 1) / atmoThick; // 0 cerca del suelo, 1 afuera
-        const ring = Math.floor(t * 3);
-        alpha = Math.round(atmo * [90, 55, 28][ring]);
+        const t = (dist - radius - 1) / atmoThick;
+        alpha = Math.round(atmo * [90, 55, 28][Math.min(2, Math.floor(t * 3))]);
         color = sky;
       }
       if (!color) continue;

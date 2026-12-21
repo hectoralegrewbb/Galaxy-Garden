@@ -32,7 +32,9 @@ export class GalaxyRenderer {
       this.nodes[id] = { image, label, sub, x: 0, y: 0, size: 10 + planetOrder.indexOf(id) * 4, signature: '' };
     }
     this.marker = scene.add.image(0, 0, 'miniShip').setOrigin(0.5, 1);
-    this.container.add(this.marker);
+    this.ring = scene.add.graphics();
+    this.container.add([this.ring, this.marker]);
+    this.selected = null;
     this.time = 0;
   }
 
@@ -85,6 +87,8 @@ export class GalaxyRenderer {
         const key = 'planetGalaxy_' + id;
         const canvas = paintPlanet(node.size, () => life, {
           dryTop: planets[id].dryTop,
+          planetLife: life,
+          seed: planets[id].seed,
           band: 2,
           atmosphere: Math.min(1, life * 1.6),
           atmosphereThickness: 4,
@@ -100,8 +104,29 @@ export class GalaxyRenderer {
       node.sub.setText(visited ? Math.round(life * 100) + '%' : 'sin visitar');
       node.sub.setColor(visited ? palette.g : palette.s);
     }
+    if (!this.selected) this.selected = info.current;
+    this.drawRing(this.selected);
     const here = this.nodes[info.current];
     if (!this.traveling) this.marker.setPosition(here.x, here.y - here.size - 3 + Math.sin(this.time * 4) * 1.5).setRotation(0);
+  }
+
+  cycleSelection(step) {
+    const current = this.selected || planetOrder[0];
+    const index = (planetOrder.indexOf(current) + step + planetOrder.length) % planetOrder.length;
+    this.selected = planetOrder[index];
+  }
+
+  drawRing(id) {
+    const g = this.ring;
+    g.clear();
+    if (!id) return;
+    const node = this.nodes[id];
+    const r = node.size + 6 + Math.round(Math.sin(this.time * 5));
+    g.fillStyle(0xf6c945, 1);
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2 + this.time * 0.6;
+      g.fillRect(Math.round(node.x + Math.sin(a) * r) - 1, Math.round(node.y - Math.cos(a) * r) - 1, 2, 2);
+    }
   }
 
   hitTest(screenX, screenY) {

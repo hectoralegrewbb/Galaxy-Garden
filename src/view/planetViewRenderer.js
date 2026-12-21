@@ -48,6 +48,8 @@ export class PlanetViewRenderer {
     const sampler = lifeSampler(this.layout, plots, planetLife);
     const canvas = paintPlanet(this.radius, sampler, {
       dryTop: planets[this.planetId].dryTop,
+      planetLife,
+      seed: planets[this.planetId].seed,
       band: 3,
       atmosphere: Math.min(1, planetLife * 1.6),
       atmosphereThickness: 7,

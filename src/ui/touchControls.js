@@ -34,7 +34,7 @@ export class TouchControls {
     this.items = [this.left, this.right, this.jump, this.action];
     this.items.forEach((b) => b.container.setDepth(30));
     this.label.setDepth(30);
-    this.touchMode = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    this.touchMode = /[?&]touch/.test(window.location.search) || Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.lastKind = null;
   }
 

@@ -51,6 +51,14 @@ export class TravelDialog {
     this.container.add([go.container, cancel.container]);
     this.container.setVisible(true);
     this.ctx.sfx.play('click');
+    this.goButton = go;
+    this.openedAt = scene.time.now;
+  }
+
+  handleKey(code) {
+    if (!this.container.visible || this.scene.time.now - this.openedAt < 200) return;
+    if (code === 'Escape') this.close();
+    if ((code === 'Enter' || code === 'Space') && this.goButton.enabled) this.goButton.options.onPress();
   }
 
   close(silent = false) {

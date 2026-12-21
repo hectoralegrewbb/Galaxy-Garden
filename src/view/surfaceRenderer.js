@@ -57,7 +57,7 @@ export class SurfaceRenderer {
 
   repaint(plots, planetLife) {
     const sampler = lifeSampler(this.layout, plots, planetLife);
-    const canvas = paintPlanet(this.radius, sampler, { dryTop: planets[this.planetId].dryTop, band: 7, atmosphere: Math.min(1, planetLife * 1.6), atmosphereThickness: 14 });
+    const canvas = paintPlanet(this.radius, sampler, { dryTop: planets[this.planetId].dryTop, planetLife, seed: planets[this.planetId].seed, band: 7, atmosphere: Math.min(1, planetLife * 1.6), atmosphereThickness: 14 });
     const textures = this.scene.textures;
     if (textures.exists(this.planetKey)) textures.remove(this.planetKey);
     textures.addCanvas(this.planetKey, canvas);
@@ -109,7 +109,7 @@ export class SurfaceRenderer {
     this.container.setRotation(-view.camAngle);
     this.container.setPosition(Math.round(rtW / 2), Math.round(rtH * surfaceAnchor + this.radius));
     this.rt.clear();
-    this.rt.draw(this.container, 0, 0);
+    this.rt.draw(this.container, this.container.x, this.container.y);
   }
 
   syncPlots(plots) {

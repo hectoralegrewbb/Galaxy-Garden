@@ -103,6 +103,13 @@ export class FarmScene extends Phaser.Scene {
     k.X.on('down', () => this.zoom(1));
     ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'].forEach((name, i) => k[name].on('down', () => this.selectCrop(cropOrder[i])));
     this.input.on('wheel', (pointer, over, dx, dy) => this.zoom(dy > 0 ? 1 : -1));
+    const pick = (step) => {
+      if (this.views.mode !== 'galaxy' || this.ctx.menuOpen || this.traveling) return;
+      this.galaxy.cycleSelection(step);
+      this.ctx.sfx.play('click');
+    };
+    [k.LEFT, k.A].forEach((key) => key.on('down', () => pick(-1)));
+    [k.RIGHT, k.D].forEach((key) => key.on('down', () => pick(1)));
   }
 
   bindBus() {
@@ -131,7 +138,7 @@ export class FarmScene extends Phaser.Scene {
   // ---- entrada ----
 
   inputDirection() {
-    if (this.ctx.menuOpen || this.traveling) return 0;
+    if (this.ctx.menuOpen || this.traveling || this.views.mode === 'galaxy') return 0;
     const k = this.keys;
     const c = this.ctx.controls;
     let dir = 0;
@@ -181,6 +188,7 @@ export class FarmScene extends Phaser.Scene {
     if (mode === 'galaxy') {
       const id = this.galaxy.hitTest(x, y);
       if (!id) return;
+      this.galaxy.selected = id;
       if (id === this.state.currentPlanet) this.zoom(-1);
       else this.bus.emit('askTravel', id);
       return;
@@ -195,7 +203,12 @@ export class FarmScene extends Phaser.Scene {
   doAction() {
     if (this.ctx.menuOpen || this.traveling) return;
     this.ctx.sfx.unlock();
-    if (this.views.mode === 'galaxy') return;
+    if (this.views.mode === 'galaxy') {
+      const id = this.galaxy.selected || this.state.currentPlanet;
+      if (id === this.state.currentPlanet) this.zoom(-1);
+      else this.bus.emit('askTravel', id);
+      return;
+    }
     const action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
     const plot = action.plotIndex !== undefined ? this.planetState.plots[action.plotIndex] : null;
     const angle = plot ? this.layoutData.plots[action.plotIndex].angle : this.farmer.angle;

@@ -31,6 +31,8 @@ export class ShipMenu {
 
   open() {
     this.ctx.menuOpen = true;
+    this.openedAt = this.scene.time.now;
+    this.focusIndex = 0;
     this.build();
     this.container.setVisible(true).setAlpha(0);
     this.panel.y += 12;
@@ -92,8 +94,39 @@ export class ShipMenu {
       const ry = 24 + row * rowHeight;
       this.rows.push(this.buildRow(entry, rx, ry, colWidth - 4));
     });
+    this.focusGraphics = scene.add.graphics();
+    this.panel.add(this.focusGraphics);
+    this.focusables = [...this.rows.flatMap((row) => [...row.buttons].reverse()), closeBtn];
     this.container.add(this.panel);
     this.refresh();
+  }
+
+  // Teclado (PC): flechas para moverse, Enter o Espacio para apretar, Esc para cerrar
+  handleKey(code) {
+    this.keyboardUsed = true;
+    if (!this.isOpen() || this.scene.time.now - this.openedAt < 200) return;
+    const list = this.focusables;
+    if (code === 'Escape') return this.close();
+    if (['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(code)) this.focusIndex = (this.focusIndex + 1) % list.length;
+    else if (['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(code)) this.focusIndex = (this.focusIndex - 1 + list.length) % list.length;
+    else if (['Enter', 'Space'].includes(code)) {
+      const button = list[this.focusIndex];
+      if (button.enabled) button.options.onPress();
+      else this.denied();
+      return;
+    } else return;
+    this.ctx.sfx.play('click');
+    this.drawFocus();
+  }
+
+  drawFocus() {
+    const g = this.focusGraphics;
+    g.clear();
+    const button = this.focusables[this.focusIndex];
+    if (!button || !this.keyboardUsed) return;
+    const c = button.container;
+    g.lineStyle(1, 0xf6c945, 1);
+    g.strokeRect(c.x - 1.5, c.y - 1.5, button.width + 3, button.height + 2);
   }
 
   buildRow(entry, x, y, w) {
@@ -166,6 +199,7 @@ export class ShipMenu {
         row.buttons[0].setEnabled(unlocked && !done && state.money >= item.price);
       }
     }
+    this.drawFocus();
     this.ctx.bus.emit('money');
   }
 

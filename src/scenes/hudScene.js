@@ -39,7 +39,7 @@ export class HudScene extends Phaser.Scene {
       onPress: () => this.toggleSound(),
     });
     this.modeText = makeText(this, 0, 0, '', { color: palette.u });
-    this.keyHint = makeText(this, 0, 0, 'A/D mover  W saltar  ESPACIO acción  TAB vista', { color: palette.S, shadow: false });
+    this.keyHint = makeText(this, 0, 0, 'A/D mover  W saltar\nESPACIO acción\nTAB vista  F semillas', { color: palette.S, shadow: false, lineSpacing: 3 });
 
     this.drawer = new SeedDrawer(this, this.ctx);
     this.controls = new TouchControls(this, this.ctx);
@@ -49,6 +49,11 @@ export class HudScene extends Phaser.Scene {
 
     this.bindBus();
     this.input.on('pointerdown', (pointer, over) => this.onPointer(pointer, over));
+    this.input.keyboard.on('keydown', (event) => {
+      this.shipMenu.handleKey(event.code);
+      this.travelDialog.handleKey(event.code);
+      if (event.code === 'KeyF' && !this.ctx.menuOpen) this.drawer.toggle();
+    });
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout();
@@ -126,7 +131,7 @@ export class HudScene extends Phaser.Scene {
     this.lifeText.setPosition(lifeX + lifeW - 30, lifeY + 14);
     this.drawer.layout(width, height, this.controls.reservedBottom());
     this.controls.layout(width, height);
-    this.keyHint.setPosition(4, height - 11).setVisible(!portrait && !this.controls.touchMode && width >= 380);
+    this.keyHint.setPosition(5, 40).setVisible(!portrait && !this.controls.touchMode);
     this.notices.layout(width, height, portrait ? 62 : 40);
     this.lifeDrawn = false;
   }
