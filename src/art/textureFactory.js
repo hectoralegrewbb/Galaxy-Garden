@@ -54,35 +54,10 @@ function makeSquare(scene, key, size, color) {
   addCanvas(scene, key, canvas);
 }
 
-// Cantero de tierra arada (seco o mojado), del ancho de una parcela
-function makeSoil(scene, key, top, dark) {
-  const rows = [
-    '..TTTTTTTTTTTT..',
-    '.TttTttTttTttTt.',
-    'tttttttttttttttt',
-    'mtmmtmmtmmtmmtmm',
-  ];
-  const canvas = rowsToCanvas(rows, false);
-  const ctx = canvas.getContext('2d');
-  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const map = { [palette.T]: top, [palette.t]: dark, [palette.m]: dark };
-  const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const lookup = Object.fromEntries(Object.entries(map).map(([from, to]) => [toRgb(from).join(','), toRgb(to)]));
-  for (let i = 0; i < data.data.length; i += 4) {
-    if (!data.data[i + 3]) continue;
-    const hit = lookup[[data.data[i], data.data[i + 1], data.data[i + 2]].join(',')];
-    if (hit) [data.data[i], data.data[i + 1], data.data[i + 2]] = hit;
-  }
-  ctx.putImageData(data, 0, 0);
-  addCanvas(scene, key, canvas);
-}
-
 export function buildTextures(scene) {
   for (const [key, def] of Object.entries(spriteDefs)) addCanvas(scene, key, rowsToCanvas(def.rows, def.outline));
   for (const [key, rows] of Object.entries(iconDefs)) addCanvas(scene, 'icon_' + key, rowsToCanvas(rows, true));
   for (const [key, rows] of Object.entries(miniDefs)) addCanvas(scene, key, rowsToCanvas(rows, false));
-  makeSoil(scene, 'soilDry', '#d9a868', '#a86c3a');
-  makeSoil(scene, 'soilWet', '#8a5a3a', '#5a3a2a');
   makeSquare(scene, 'px1', 1, '#ffffff');
   makeSquare(scene, 'px2', 2, '#ffffff');
   makeSquare(scene, 'px3', 3, '#ffffff');

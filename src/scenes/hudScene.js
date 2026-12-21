@@ -99,7 +99,8 @@ export class HudScene extends Phaser.Scene {
     const names = { surface: 'SUPERFICIE', planet: 'PLANETA', galaxy: 'GALAXIA' };
     this.modeText.setText(names[mode] || '');
     this.modeText.setX(this.width - 4 - this.modeText.width);
-    if (mode === 'galaxy') this.bus.emit('toast', 'Tocá un planeta para viajar');
+    this.notices.setHintAllowed(mode === 'surface');
+    if (mode === 'galaxy') this.bus.emit('toast', 'Elegí un planeta para viajar');
   }
 
   layout() {
@@ -131,7 +132,7 @@ export class HudScene extends Phaser.Scene {
     this.lifeText.setPosition(lifeX + lifeW - 30, lifeY + 14);
     this.drawer.layout(width, height, this.controls.reservedBottom());
     this.controls.layout(width, height);
-    this.keyHint.setPosition(5, 40).setVisible(!portrait && !this.controls.touchMode);
+    this.keyHint.setPosition(5, height - 36).setVisible(!portrait && !this.controls.touchMode);
     this.notices.layout(width, height, portrait ? 62 : 40);
     this.lifeDrawn = false;
   }

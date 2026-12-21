@@ -35,9 +35,14 @@ export class Notices {
     this.setHint(this.hint, true);
   }
 
+  setHintAllowed(allowed) {
+    this.hintAllowed = allowed;
+    this.setHint(this.hint, true);
+  }
+
   setHint(text, silent = false) {
     this.hint = text;
-    if (!text) {
+    if (!text || this.hintAllowed === false) {
       this.hintBox.setVisible(false);
       return;
     }
@@ -61,7 +66,7 @@ export class Notices {
     this.toastGraphics.clear();
     drawPanel(this.toastGraphics, 0, 0, w, h, big ? 0x2f6b3a : uiColors.panel, { light: big ? 0x4a9a48 : uiColors.panelLight });
     this.toastText.setPosition(7, 5);
-    const y = Math.round(this.height * (this.height > this.width ? 0.24 : 0.3));
+    const y = this.hintBox.visible ? Math.round(this.hintBox.y + this.hintText.height + 14) : this.top;
     this.toastBox.setPosition(Math.round((this.width - w) / 2), y).setVisible(true).setAlpha(1).setScale(1);
     this.scene.tweens.killTweensOf(this.toastBox);
     this.toastBox.y += 6;

@@ -314,6 +314,8 @@ export const spriteDefs = {
     ],
   },
 
+  soilDry: { outline: true, rows: ['.TtTTtTTtTTtT.', 'tmtTmtTmtTmtmt', 'mmMmmMmmMmmMmm'] },
+  soilWet: { outline: true, rows: ['.mMmmBmmMmmMm.', 'MKMmKMmKMmKMKM', 'KKKKKKKKKKKKKK'] },
   rockA: { outline: true, rows: ['..sss...', '.szzsss.', 'szssssSs', 'sssssSSS'] },
   rockB: { outline: true, rows: ['.ss..', 'szsS.', 'ssSSs'] },
   tuft: { outline: false, rows: ['.g.g.', 'gGgGg'] },

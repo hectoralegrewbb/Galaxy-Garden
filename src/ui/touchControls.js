@@ -30,7 +30,7 @@ export class TouchControls {
       fireOnDown: true,
       onPress: () => ctx.bus.emit('cmd:action'),
     });
-    this.label = makeText(scene, 0, 0, '', { size: 8, color: palette.w }).setOrigin(0.5, 0);
+    this.label = makeText(scene, 0, 0, '', { size: 8, color: palette.w }).setOrigin(1, 0);
     this.items = [this.left, this.right, this.jump, this.action];
     this.items.forEach((b) => b.container.setDepth(30));
     this.label.setDepth(30);
@@ -51,7 +51,7 @@ export class TouchControls {
     this.right.setPosition(40, bottom - 28);
     this.action.setPosition(width - 6 - 36, bottom - 34 - 10);
     this.jump.setPosition(width - 6 - 36 - 28, bottom - 22 - 4);
-    this.label.setPosition(width - 6 - 18, bottom - 9);
+    this.label.setPosition(width - 5, bottom - 34 - 10 - 12);
     this.left.setVisible(this.touchMode);
     this.right.setVisible(this.touchMode);
     this.jump.setVisible(this.touchMode);

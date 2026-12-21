@@ -6,8 +6,8 @@ import { palette } from '../art/palette.js';
 
 // Posiciones normalizadas (0..1) en la pantalla, apaisada y vertical
 const spots = {
-  landscape: { brote: [0.24, 0.6], duna: [0.52, 0.34], bruma: [0.78, 0.62] },
-  portrait: { brote: [0.36, 0.72], duna: [0.66, 0.48], bruma: [0.38, 0.25] },
+  landscape: { brote: [0.22, 0.55], duna: [0.5, 0.3], bruma: [0.78, 0.58] },
+  portrait: { brote: [0.34, 0.74], duna: [0.68, 0.46], bruma: [0.36, 0.16] },
 };
 const routes = [
   ['brote', 'duna'],
@@ -29,7 +29,7 @@ export class GalaxyRenderer {
         .setShadow(1, 1, palette.k, 0, false, true);
       const sub = scene.add.text(0, 0, '', { fontFamily, fontSize: '8px', color: palette.g }).setOrigin(0.5, 0);
       this.container.add([image, label, sub]);
-      this.nodes[id] = { image, label, sub, x: 0, y: 0, size: 10 + planetOrder.indexOf(id) * 4, signature: '' };
+      this.nodes[id] = { image, label, sub, x: 0, y: 0, size: 12 + planetOrder.indexOf(id) * 5, signature: '' };
     }
     this.marker = scene.add.image(0, 0, 'miniShip').setOrigin(0.5, 1);
     this.ring = scene.add.graphics();
@@ -42,8 +42,8 @@ export class GalaxyRenderer {
     const map = width >= height ? spots.landscape : spots.portrait;
     this.width = width;
     this.height = height;
-    const top = 28;
-    const usable = height - top - 44;
+    const top = height > width ? 70 : 44;
+    const usable = height - top - 50;
     this.container.setPosition(Math.round(width / 2), Math.round(height / 2));
     for (const id of planetOrder) {
       const node = this.nodes[id];

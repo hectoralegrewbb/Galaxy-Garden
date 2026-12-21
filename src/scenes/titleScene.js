@@ -28,7 +28,7 @@ export class TitleScene extends Phaser.Scene {
     this.titleB.setShadow(2, 2, palette.k, 0, false, true);
     this.subtitle = makeText(this, 0, 0, 'granja espacial', { color: palette.u }).setOrigin(0.5).setDepth(20);
     this.playBtn = new PixelButton(this, {
-      width: 112,
+      width: 124,
       height: 22,
       text: this.saved ? 'Continuar' : 'Jugar',
       fill: uiColors.green,
@@ -36,7 +36,7 @@ export class TitleScene extends Phaser.Scene {
       onPress: () => this.start(false),
     });
     this.newBtn = new PixelButton(this, {
-      width: 112,
+      width: 124,
       height: 18,
       text: 'Nueva partida',
       fill: uiColors.grey,
@@ -67,8 +67,8 @@ export class TitleScene extends Phaser.Scene {
       this.titleA.setPosition(cx, 46);
       this.titleB.setPosition(cx, 74);
       this.subtitle.setPosition(cx, 96);
-      this.playBtn.setPosition(cx - 56, 120);
-      this.newBtn.setPosition(cx - 56, 148);
+      this.playBtn.setPosition(cx - 62, 120);
+      this.newBtn.setPosition(cx - 62, 148);
     } else {
       const radius = Math.min(width * 0.32, height * 0.2);
       this.planet.resize(width, height, radius);
@@ -76,8 +76,8 @@ export class TitleScene extends Phaser.Scene {
       this.titleA.setPosition(width / 2, Math.round(height * 0.12));
       this.titleB.setPosition(width / 2, Math.round(height * 0.12) + 28);
       this.subtitle.setPosition(width / 2, Math.round(height * 0.12) + 50);
-      this.playBtn.setPosition(Math.round(width / 2) - 56, Math.round(height * 0.76));
-      this.newBtn.setPosition(Math.round(width / 2) - 56, Math.round(height * 0.76) + 28);
+      this.playBtn.setPosition(Math.round(width / 2) - 62, Math.round(height * 0.76));
+      this.newBtn.setPosition(Math.round(width / 2) - 62, Math.round(height * 0.76) + 28);
     }
   }
 

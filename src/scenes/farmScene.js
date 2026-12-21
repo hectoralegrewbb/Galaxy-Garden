@@ -83,8 +83,12 @@ export class FarmScene extends Phaser.Scene {
     this.width = width;
     this.height = height;
     this.surface.resize(width, height, closeZoomLevels[0]);
-    const fit = Math.min(width, height - 60) / 2 - 26;
+    const portrait = height > width;
+    const top = portrait ? 66 : 40;
+    const bottom = portrait ? 60 : 30;
+    const fit = Math.min(width / 2 - 30, (height - top - bottom - 24) / 2);
     this.planetView.resize(width, height, Math.min(fit, this.layoutData.radius * 0.75));
+    this.planetView.container.setPosition(Math.round(width / 2), Math.round(top + 24 + (height - top - bottom - 24) / 2));
     this.galaxy.resize(width, height);
   }
 

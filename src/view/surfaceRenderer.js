@@ -29,7 +29,7 @@ export class SurfaceRenderer {
     this.planetImage = scene.make.image({ key: '__DEFAULT' }, false);
     this.container.add(this.planetImage);
 
-    this.soils = layout.plots.map((plot) => this.place(scene.make.image({ key: 'soilDry' }, false).setOrigin(0.5, 0.4), plot.angle, -1));
+    this.soils = layout.plots.map((plot) => this.place(scene.make.image({ key: 'soilDry' }, false).setOrigin(0.5, 0.62), plot.angle, -1));
     this.decor = layout.decor.map((d) => {
       const image = this.place(scene.make.image({ key: d.kind }, false).setOrigin(0.5, 1), d.angle, -1);
       image.setFlipX(d.flip);
