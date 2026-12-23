@@ -47,6 +47,11 @@ Juego cozy de granja espacial: sos agricultor de la Cooperativa Galáctica y vol
 
 Algunos se desbloquean con la vida del planeta.
 
+**Árboles en la capa de atrás.** Además del hoyo entre cantero y cantero, hay lugar para dos o tres árboles detrás de cada cantero (Brote pasa de 6 a 18). Los hoyos libres de atrás se ven al elegir un plantín.
+- En un mismo lugar puede haber un cultivo adelante y un árbol atrás. La acción atiende primero lo que esté para cosechar, después lo que tenga sed y al final siembra. A igualdad, va lo de adelante.
+- La semilla elegida decide la capa. Un árbol nunca se planta solo detrás de un cultivo.
+- La vida que suman los árboles tiene tope: un bosque no reemplaza a los canteros.
+
 ## Tienda (prototipo)
 - Semillas de cada cultivo.
 - Regadera grande (más agua por carga).

@@ -22,9 +22,9 @@ export function createDemoState() {
   layout.plots.forEach((spot) => {
     const plot = planet.plots[spot.index];
     if (spot.slot === 'tree') {
-      if (treeCount < 3) {
-        plot.crop = treeOrder[treeCount];
-        plot.stage = [3, 3, 2][treeCount];
+      if (treeCount < 3 || (spot.hidden && treeCount < 11)) { // tres en los huecos y algunos detras de los cultivos
+        plot.crop = treeOrder[treeCount % treeOrder.length];
+        plot.stage = [3, 3, 2][treeCount % 3];
         plot.moisture = 0.9;
         plot.life = 0.9;
       }

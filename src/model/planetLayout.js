@@ -1,5 +1,5 @@
 // Distribucion fija de un planeta: parcelas, decoracion y estructuras. Puro calculo, sin Phaser.
-import { plotSpacing } from '../config/constants.js';
+import { plotSpacing, treeSpacing } from '../config/constants.js';
 import { baseHalfWidth, bedGap } from '../config/planets.js';
 
 export const tau = Math.PI * 2;
@@ -46,8 +46,10 @@ export function buildLayout(planet) {
 
   const plots = [];
   const gaps = [];
+  const bedStarts = [];
   let s = start;
   for (let bed = 0; bed < bedCount; bed += 1) {
+    bedStarts.push(s);
     for (let i = 0; i < planet.bedSize; i += 1) {
       const center = s + plotSpacing * (i + 0.5);
       plots.push({ index: plots.length, bed, slot: 'bed', angle: center / radius });
@@ -80,21 +82,34 @@ export function buildLayout(planet) {
   const bedPlotCount = plots.length;
   gaps.forEach((g) => plots.push({ index: plots.length, bed: -1, slot: 'tree', angle: wrapAngle((g.from + (g.to - g.from) / 2) / radius) }));
 
+  const gapTreeCount = plots.length - bedPlotCount;
+
+  // Mas hoyos detras de los cultivos, repartidos a lo largo de cada cantero. hidden: el hoyo vacio se
+  // ve solo al elegir un arbol, para no tapar los canteros con cartelitos.
+  const treesPerBed = Math.max(1, Math.round(bedLength / treeSpacing));
+  bedStarts.forEach((from) => {
+    for (let i = 0; i < treesPerBed; i += 1) {
+      const at = from + (bedLength * (i + 0.5)) / treesPerBed;
+      plots.push({ index: plots.length, bed: -1, slot: 'tree', hidden: true, angle: wrapAngle(at / radius) });
+    }
+  });
+
   const structures = [
     { kind: 'ship', angle: 0 },
     { kind: 'waterTank', angle: wrapAngle(-31 / radius) },
     { kind: 'sellCrate', angle: 30 / radius },
   ];
 
-  return { radius, circumference, plots, bedPlotCount, decor, structures, baseArc: baseHalfWidth / radius };
+  return { radius, circumference, plots, bedPlotCount, gapTreeCount, decor, structures, baseArc: baseHalfWidth / radius };
 }
 
-// Parcela mas cercana a un angulo, o null si no hay ninguna a menos de media parcela
-export function plotAt(layout, angle) {
-  const reach = (plotSpacing * 0.62) / layout.radius;
+// Lugar mas cercano de una capa ('bed' adelante, 'tree' atras), o null si no hay ninguno al alcance
+export function plotAt(layout, angle, slot) {
+  const reach = (slot === 'tree' ? treeSpacing * 0.55 : plotSpacing * 0.62) / layout.radius;
   let best = null;
   let bestDist = Infinity;
   for (const plot of layout.plots) {
+    if (plot.slot !== slot) continue;
     const d = Math.abs(angleDelta(angle, plot.angle));
     if (d < bestDist) {
       bestDist = d;
