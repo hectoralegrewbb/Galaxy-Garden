@@ -11,6 +11,13 @@ import { TravelDialog } from '../ui/travelDialog.js';
 import { GoalsPanel } from '../ui/goalsPanel.js';
 import { haptics } from '../systems/haptics.js';
 
+// Boton de sonido: cada toque pasa al modo siguiente
+const soundModes = {
+  on: { icon: 'icon_soundMusic', text: 'Música y sonidos' },
+  fx: { icon: 'icon_soundOn', text: 'Solo sonidos' },
+  off: { icon: 'icon_soundOff', text: 'Silencio' },
+};
+
 export class HudScene extends Phaser.Scene {
   constructor() {
     super('hud');
@@ -37,7 +44,7 @@ export class HudScene extends Phaser.Scene {
     this.soundBtn = new PixelButton(this, {
       width: 20,
       height: 19,
-      icon: this.ctx.sfx.enabled ? 'icon_soundOn' : 'icon_soundOff',
+      icon: soundModes[this.ctx.sfx.mode].icon,
       fill: uiColors.panelLight,
       dark: uiColors.panel,
       onPress: () => this.toggleSound(),
@@ -129,14 +136,12 @@ export class HudScene extends Phaser.Scene {
   }
 
   toggleSound() {
-    const on = this.ctx.sfx.toggle();
-    this.soundBtn.setIcon(on ? 'icon_soundOn' : 'icon_soundOff');
-    if (on) {
-      this.ctx.music.start();
-      this.ctx.sfx.play('click');
-    } else {
-      this.ctx.music.stop();
-    }
+    const mode = this.ctx.sfx.cycleMode();
+    this.soundBtn.setIcon(soundModes[mode].icon);
+    this.bus.emit('toast', soundModes[mode].text);
+    if (mode === 'on') this.ctx.music.start();
+    else this.ctx.music.stop();
+    this.ctx.sfx.play('click');
   }
 
   setMode(mode) {

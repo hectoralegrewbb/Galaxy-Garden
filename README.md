@@ -17,6 +17,7 @@ Granja espacial cozy en pixel art. Sos agricultor de la Cooperativa Galáctica: 
 ## Código
 - `src/config`: cultivos, planetas, tienda y medidas.
 - `src/model`: reglas del juego sin Phaser (parcelas, partida, guardado).
+- `src/audio`: motor chiptune y partituras.
 - `src/art`: paleta, sprites en texto y pintor del planeta.
 - `src/view`: vistas de superficie, planeta y galaxia.
 - `src/ui` y `src/scenes`: interfaz y escenas.

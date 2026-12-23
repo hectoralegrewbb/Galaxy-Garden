@@ -92,6 +92,15 @@ Tres niveles de zoom, con los botones + y -, la rueda del mouse o Tab:
 - **Celular:** pad de flechas abajo a la izquierda que sigue al dedo (se desliza de una flecha a la otra sin levantarlo y la apretada se ilumina), botón de acción grande abajo a la derecha, salto al lado. Tocar el suelo camina hasta ahí; mantenerlo apretado y arrastrar hace que el granjero siga al dedo.
 - **Sensación:** el granjero acelera y frena en unas décimas de segundo, da la vuelta rápido y llega frenando cuando camina a un punto. La cámara lo sigue con suavidad y mira un poco hacia adelante. Salto corto o largo según cuánto se mantenga, con margen: un salto apretado justo antes de caer se guarda. Se estira al saltar y se aplasta al caer, en píxeles enteros. Si se aprieta acción parado entre parcelas, camina a la más cercana y actúa solo. Vibración corta al saltar, caer y cambiar de flecha.
 
+## Música y sonido
+Todo se genera por código (`src/audio`), sin archivos. El motivo es una semilla que sube: do re mi sol.
+- **La canción brota con el planeta.** Seco se escuchan la melodía, el bajo y un arpegio. Con 25% de vida se suma una segunda voz, con 50% la percusión de semillas y con 80% los brillos.
+- **Cada clima tiene su tema.** Brote y los planetas parejos: `brote`. Los de polvo: `duna`, con kalimba. Los de lluvia: `bruma`, un vals. La vista galaxia tiene el suyo, casi todo espacio, y el título también.
+- **El clima toca.** Con lluvia caen gotas afinadas con la canción. El polvo la tapa como si sonara de lejos. Los dos tienen además su ruido de fondo, que sigue la intensidad.
+- **Plantar y cosechar siempre afina.** Esos efectos usan las notas del acorde que está sonando.
+- **Botón de sonido:** cada toque pasa de música y sonidos a solo sonidos y a silencio.
+- Dónde tocar: partituras en `src/audio/songs.js`, efectos en `src/config/sounds.js`, qué suena en cada momento en `src/systems/music.js`.
+
 ## Retención y sensaciones
 - Ver el planeta pasar de marrón a verde, con la atmósfera apareciendo.
 - Cosecha con "pop", monedas que vuelan al contador, vibración corta en el celular.
@@ -99,4 +108,4 @@ Tres niveles de zoom, con los botones + y -, la rueda del mouse o Tab:
 - Metas visibles: % de vida del planeta y el próximo desbloqueo.
 
 ## Fuera del prototipo (ideas)
-- Robots cosechadores y plantadores, ciclo de día y noche, decoración de la granja, pedidos de otros planetas, música compuesta (SunoBoard) y arte final con las herramientas de pixel art.
+- Robots cosechadores y plantadores, ciclo de día y noche, decoración de la granja, pedidos de otros planetas y arte final con las herramientas de pixel art.

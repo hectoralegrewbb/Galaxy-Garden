@@ -43,6 +43,10 @@ export class TitleScene extends Phaser.Scene {
     this.layout();
     this.tweens.add({ targets: [this.titleA, this.titleB], y: '-=2', duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.input.keyboard.on('keydown', (event) => this.onKey(event.code));
+    this.ctx.music.playTitle();
+    // el navegador recien deja sonar con el primer toque o tecla
+    this.input.once('pointerdown', () => this.ctx.music.start());
+    this.input.keyboard.once('keydown', () => this.ctx.music.start());
     this.cameras.main.fadeIn(400, 20, 16, 41);
   }
 
@@ -194,7 +198,6 @@ export class TitleScene extends Phaser.Scene {
     const ctx = this.ctx;
     ctx.sfx.unlock();
     ctx.sfx.play('unlock');
-    ctx.music.start();
     haptics.play('tap');
     const saved = fresh || isDemo() ? null : loadState(slot);
     if (isDemo()) {
