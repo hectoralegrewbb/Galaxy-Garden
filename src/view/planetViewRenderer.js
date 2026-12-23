@@ -87,7 +87,7 @@ export class PlanetViewRenderer {
     this.planetImage.setTexture(this.planetKey).setOrigin(0.5);
   }
 
-  // view: { dt, camAngle, plots, planetLife, farmer, bots }
+  // view: { dt, camAngle, plots, planetLife, farmer, bots, showTreeSpots }
   update(view) {
     this.time += view.dt;
     this.cooldown -= view.dt;
@@ -102,7 +102,7 @@ export class PlanetViewRenderer {
       const state = view.plots[i];
       const icon = this.cropIcons[i];
       if (!state.crop) {
-        if (plot.slot === 'tree') this.put(icon.setVisible(true).setTexture('miniTreeSpot'), plot.angle, -1);
+        if (plot.slot === 'tree' && (!plot.hidden || view.showTreeSpots)) this.put(icon.setVisible(true).setTexture('miniTreeSpot'), plot.angle, -1);
         else icon.setVisible(false);
         return;
       }

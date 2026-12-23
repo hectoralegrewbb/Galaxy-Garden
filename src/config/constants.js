@@ -3,6 +3,7 @@ export const shortSide = 216;
 export const maxLongSide = 480;
 
 export const plotSpacing = 18; // largo de una parcela sobre la superficie (px de mundo)
+export const treeSpacing = 33; // lugar que pide la copa de un arbol grande (px de mundo)
 export const surfaceAnchor = 0.64; // altura de la superficie en la vista de cerca (0 arriba, 1 abajo)
 export const closeZoomLevels = [2, 3];
 

@@ -133,7 +133,7 @@ export class SurfaceRenderer {
     }
   }
 
-  // view: { camAngle, farmer, plots, planetLife, bots, bubbleKey, dt }
+  // view: { camAngle, farmer, plots, planetLife, bots, bubbleKey, showTreeSpots, dt }
   update(view) {
     this.time += view.dt;
     this.repaintCooldown -= view.dt;
@@ -143,7 +143,7 @@ export class SurfaceRenderer {
       this.repaintCooldown = 0.4;
       this.repaint(view.plots, view.planetLife);
     }
-    this.syncPlots(view.plots);
+    this.syncPlots(view.plots, view.showTreeSpots);
     this.syncFarmer(view.farmer, view.bubbleKey);
     this.syncBots(view.bots);
     this.particles.update(view.dt);
@@ -158,11 +158,11 @@ export class SurfaceRenderer {
     this.rt.draw(this.container, this.container.x, this.container.y);
   }
 
-  syncPlots(plots) {
+  syncPlots(plots, showTreeSpots) {
     this.layout.plots.forEach((plot, i) => {
       const state = plots[i];
       const wet = state.moisture > 0.04;
-      if (plot.slot === 'tree') this.soils[i].setTexture(wet ? 'treeSpotWet' : 'treeSpotDry');
+      if (plot.slot === 'tree') this.soils[i].setTexture(wet ? 'treeSpotWet' : 'treeSpotDry').setVisible(!plot.hidden || Boolean(showTreeSpots && !state.crop));
       else this.soils[i].setTexture(wet ? 'soilWet' : 'soilDry');
       const image = this.cropImages[i];
       const icon = this.thirstIcons[i];

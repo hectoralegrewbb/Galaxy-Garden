@@ -1,6 +1,6 @@
 // Escena principal: el planeta, el granjero y las tres vistas. La interfaz vive en HudScene.
 import { planets } from '../config/planets.js';
-import { crops, seedOrder } from '../config/crops.js';
+import { crops, seedOrder, slotOf } from '../config/crops.js';
 import { shopItems } from '../config/shop.js';
 import {
   getLayout,
@@ -211,6 +211,10 @@ export class FarmScene extends Phaser.Scene {
     if (!crops[id]) return;
     this.state.selectedCrop = id;
     this.ctx.sfx.play('click');
+    if (slotOf(id) === 'tree' && !this.treeHintShown) {
+      this.treeHintShown = true;
+      this.bus.emit('toast', 'Los árboles van detrás de los cultivos');
+    }
     this.bus.emit('selection', id);
   }
 
@@ -402,6 +406,12 @@ export class FarmScene extends Phaser.Scene {
     return seedOrder.filter((id) => isCropUnlocked(this.state, id));
   }
 
+  // Con un plantin elegido se ven los hoyos libres detras de los cultivos
+  isCarryingTree() {
+    const id = this.state.selectedCrop;
+    return slotOf(id) === 'tree' && (this.state.seeds[id] || 0) > 0;
+  }
+
   // Efectos de lo que hizo un robot (sonido solo si se ve en pantalla)
   onRobotWork(bot, done) {
     const angle = this.layoutData.plots[done.index].angle;
@@ -491,7 +501,7 @@ export class FarmScene extends Phaser.Scene {
     this.action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
     const weather = this.weatherView();
     this.updateWeatherScreen(weather);
-    const view = { dt, camAngle: this.camAngle, farmer: this.farmer, plots: this.planetState.plots, planetLife: life, bots: this.bots, bubbleKey: this.action.icon, weather };
+    const view = { dt, camAngle: this.camAngle, farmer: this.farmer, plots: this.planetState.plots, planetLife: life, bots: this.bots, bubbleKey: this.action.icon, showTreeSpots: this.isCarryingTree(), weather };
     this.starfield.update(dt, this.width, this.height, -this.camAngle * 0.25);
     if (this.surface.rt.visible) this.surface.update(view);
     if (this.planetView.container.visible) this.planetView.update(view);

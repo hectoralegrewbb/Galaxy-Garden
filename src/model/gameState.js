@@ -68,6 +68,7 @@ export function ensurePlanet(state, planetId) {
   }
   for (const id of robotOrder) planet.robots[id] = planet.robots[id] || 0;
   planet.bedCount = layout.bedPlotCount;
+  planet.treeBonus = layout.gapTreeCount;
   if (!state.planets[planetId].weather) state.planets[planetId].weather = createWeather(planetId);
   return state.planets[planetId];
 }
@@ -80,8 +81,9 @@ export function planetLife(planetState) {
   // Se mide contra los canteros: los arboles suman vida extra
   const beds = planetState.bedCount || planetState.plots.length;
   if (!beds) return 0;
-  const total = planetState.plots.reduce((sum, p) => sum + p.life, 0);
-  return Math.min(1, total / beds);
+  const lifeOf = (plots) => plots.reduce((sum, p) => sum + p.life, 0);
+  const bonus = planetState.treeBonus ?? Infinity; // tope: un bosque no reemplaza a los cultivos
+  return Math.min(1, (lifeOf(planetState.plots.slice(0, beds)) + Math.min(bonus, lifeOf(planetState.plots.slice(beds)))) / beds);
 }
 
 // Lo desbloqueado no se pierde al viajar: cuenta el planeta mas vivo que tengas

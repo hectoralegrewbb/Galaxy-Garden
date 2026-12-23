@@ -130,7 +130,7 @@ export const crops = {
     bigIcon: 'pumpkin3',
   },
 
-  // Frutales: van en los hoyos de atras (slot 'tree'). Caros, pero dan mucha fruta para siempre
+  // Frutales: van en la capa de atras (slot 'tree'), en los huecos y detras de los canteros. Caros, pero dan mucha fruta para siempre
   // y se secan mas despacio porque tienen raices hondas.
   apple: {
     id: 'apple',
