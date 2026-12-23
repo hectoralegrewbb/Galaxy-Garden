@@ -66,8 +66,7 @@ async function startGame() {
   document.addEventListener('visibilitychange', () => {
     const ctx = game.registry.get('ctx');
     if (!ctx) return;
-    if (document.hidden) ctx.music.stop();
-    else if (ctx.state) ctx.music.start();
+    ctx.sfx.sleep(document.hidden);
   });
 }
 

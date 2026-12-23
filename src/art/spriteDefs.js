@@ -356,6 +356,7 @@ export const iconDefs = {
   planet: ['.ggg.', 'gGttg', 'gttGg', 'gGtgg', '.ggg.'],
   zoom: ['.ww..', 'w..w.', 'w..w.', '.ww.s', '....s'],
   soundOn: ['...w.', '.www.', 'wwww.', '.www.', '...w.'],
+  soundMusic: ['..yy.', '..y.y', '..y..', 'yyy..', 'yy...'],
   soundOff: ['...s.', '.sss.', 'ssss.', '.sss.', '...s.'],
   hand: ['.w.w.', '.wwww', 'wwwww', 'wwwww', '.www.'],
   ship: ['..w..', '.wbw.', 'wwwww', 'rrrrr', 's...s'],
