@@ -4,8 +4,8 @@ import { crops } from '../config/crops.js';
 import { planets } from '../config/planets.js';
 import { artScale, surfaceAnchor } from '../config/constants.js';
 import { weatherEffects } from '../model/weather.js';
-import { PlanetRim, paintFace, paintRidge } from '../art/planetPainter.js';
-import { hexToInt, mixHex } from '../art/palette.js';
+import { PlanetPainter } from '../art/planetPainter.js';
+import { mixHex, mixHue, relight } from '../art/palette.js';
 import { polarToLocal, angleDelta } from '../model/planetLayout.js';
 import { isRipe, isThirsty } from '../model/plotModel.js';
 import { friendBeside } from '../model/growth.js';
@@ -33,7 +33,6 @@ export class SurfaceRenderer {
     this.snow = 0;
     this.signature = '';
     this.repaintCooldown = 0;
-    this.faceStep = -1;
     this.floats = [];
 
     this.container = scene.add.container(0, 0).setDepth(10);
@@ -68,27 +67,30 @@ export class SurfaceRenderer {
 
   buildBackdrop() {
     const { textures } = this.scene;
-    const { seed } = planets[this.planetId];
     if (!textures.exists('rainbow')) textures.addCanvas('rainbow', rainbowCanvas());
     this.rainbow = this.image(this.container).setTexture('rainbow').setOrigin(0.5, 1).setAlpha(0);
     this.skyGroup = this.group();
+    // sierras, cara y borde van juntos en una textura del tamaño de lo que se ve
+    this.groundKey = 'ground_' + this.planetId;
+    this.groundImage = this.image(this.container).setOrigin(0);
+  }
+
+  buildGround() {
+    const { textures } = this.scene;
+    const { seed } = planets[this.planetId];
     const waves = Math.max(5, Math.round(this.radius / 26));
-    this.ridges = [
-      { height: 46, waves, drift: 0.62, seed: seed + 3 },
-      { height: 24, waves: waves * 1.6, drift: 0.82, seed: seed + 9 },
-    ].map((r, i) => {
-      const key = `ridge_${this.planetId}_${i}`;
-      if (textures.exists(key)) textures.remove(key);
-      textures.addCanvas(key, paintRidge(this.radius, r.height, r.waves, r.seed));
-      return { ...r, key, image: this.image(this.container).setTexture(key).setOrigin(0.5) };
+    const half = Math.ceil(this.width / 2) + 1;
+    this.painter = new PlanetPainter(this.radius, {
+      seed,
+      ridges: [{ height: 46, waves, drift: 0.62, seed: seed + 3 }, { height: 24, waves: waves * 1.6, drift: 0.82, seed: seed + 9 }],
+      region: { x0: -half, x1: half, y0: -this.radius - 48, y1: this.height - this.horizonY - this.radius + 1 },
     });
-    this.faceKey = 'face_' + this.planetId;
-    this.rimKey = 'rim_' + this.planetId;
-    this.faceImage = this.image(this.container).setOrigin(0.5);
-    this.rim = new PlanetRim(this.radius);
-    if (textures.exists(this.rimKey)) textures.remove(this.rimKey);
-    this.rimTexture = textures.addCanvas(this.rimKey, this.rim.canvas);
-    this.rimImage = this.image(this.container).setTexture(this.rimKey).setOrigin(0.5);
+    this.groundImage.setTexture('__DEFAULT');
+    if (textures.exists(this.groundKey)) textures.remove(this.groundKey);
+    this.groundTexture = textures.addCanvas(this.groundKey, this.painter.canvas);
+    this.groundImage.setTexture(this.groundKey).setOrigin(0).setPosition(this.painter.area.x0, this.painter.area.y0);
+    this.signature = '';
+    this.repaintCooldown = 0;
   }
 
   // Atras: hoyos y arboles. Medio: tierra, deco, estructuras y granjero. Adelante: cultivos.
@@ -127,6 +129,7 @@ export class SurfaceRenderer {
     this.horizonY = Math.round(height * surfaceAnchor);
     this.container.setPosition(Math.round(width / 2), this.horizonY + this.radius);
     this.lights.setPosition(this.container.x, this.container.y);
+    this.buildGround();
   }
 
   // ---- cada cuadro ----
@@ -167,34 +170,36 @@ export class SurfaceRenderer {
   }
 
   repaint(view) {
-    const { dryTop, seed } = planets[this.planetId];
+    const { dryTop } = planets[this.planetId];
     this.repaintCooldown -= view.dt;
-    const faceStep = Math.round(view.planetLife * 14);
-    if (faceStep !== this.faceStep) {
-      this.faceStep = faceStep;
-      const { textures } = this.scene;
-      if (textures.exists(this.faceKey)) textures.remove(this.faceKey);
-      textures.addCanvas(this.faceKey, paintFace(this.radius, { dryTop, planetLife: faceStep / 14, seed }));
-      this.faceImage.setTexture(this.faceKey).setOrigin(0.5);
-    }
-    const sig = lifeSignature(view.plots, view.planetLife) + Math.round(this.snow * 6);
+    const snow = Math.round(this.snow * 6) / 6;
+    const sig = lifeSignature(view.plots, view.planetLife) + snow + ':' + Math.round(view.planetLife * 40);
     if (sig === this.signature || this.repaintCooldown > 0) return;
     this.signature = sig;
     this.repaintCooldown = 0.5;
     this.sampler = lifeSampler(this.layout, view.plots, view.planetLife);
-    this.rim.paint(this.sampler, dryTop, Math.round(this.snow * 6) / 6);
-    this.rimTexture.refresh();
+    this.painter.setGround({ lifeAt: this.sampler, dryTop, planetLife: view.planetLife, snow });
   }
 
-  syncBackdrop({ planetLife, sky, weather, atmosphere }) {
-    this.faceImage.setRotation(-this.cam);
-    this.rimImage.setRotation(-this.cam);
-    const ground = mixHex(planets[this.planetId].dryTop[2], '#3f8a5a', Math.min(1, planetLife * 1.2));
-    this.ridges.forEach((ridge, i) => {
-      ridge.image.setRotation(-this.cam * ridge.drift);
-      const haze = mixHex('#2a2457', sky.sky[1], atmosphere);
-      ridge.image.setTint(hexToInt(mixHex(mixHex(ground, '#1d1840', sky.night ? 0.35 : 0), haze, i === 0 ? 0.62 : 0.34)));
+  // Perspectiva aerea: lo lejano toma el color del cielo, y mas en la base que en el filo
+  ridgeColors({ planetLife, sky, atmosphere }) {
+    const land = mixHue(planets[this.planetId].dryTop[2], '#3f8a5a', Math.min(1, planetLife * 1.2));
+    const dusk = mixHex(land, '#1d1840', sky.night ? 0.35 : 0);
+    const haze = mixHex('#2a2457', sky.sky[1], atmosphere);
+    return [0.6, 0.3].map((far) => {
+      const body = mixHex(dusk, haze, far);
+      return [relight(body, 0.06), body, relight(body, -0.045), mixHex(body, haze, 0.55)];
     });
+  }
+
+  syncBackdrop(view) {
+    const { weather } = view;
+    this.ridgeTimer = (this.ridgeTimer || 0) - view.dt;
+    if (this.ridgeTimer <= 0) {
+      this.ridgeTimer = 0.6;
+      this.painter.setRidgeColors(this.ridgeColors(view));
+    }
+    if (this.painter.draw(this.cam)) this.groundTexture.refresh();
     const bow = weather.rainbow > 0 ? Math.min(1, weather.rainbow / 5, (28 - weather.rainbow) / 3) : 0;
     this.rainbow.setAlpha(Math.round(Math.max(0, bow) * 0.62 * 10) / 10).setPosition(-Math.round(this.width * 0.12), -this.radius + 14);
   }
@@ -413,6 +418,6 @@ export class SurfaceRenderer {
     this.container.destroy();
     this.lights.destroy();
     const { textures } = this.scene;
-    [this.faceKey, this.rimKey, ...this.ridges.map((r) => r.key)].forEach((key) => textures.exists(key) && textures.remove(key));
+    if (textures.exists(this.groundKey)) textures.remove(this.groundKey);
   }
 }

@@ -1,6 +1,6 @@
 // Iconos de la interfaz (unos 12x12) y botones grandes (unos 18x18), con el mismo kit que el mundo.
 import { palette, ramps } from './palette.js';
-import { PixelArt } from './pixelArt.js';
+import { PixelArt, slope, tone } from './pixelArt.js';
 import { produce } from './flora/produce.js';
 import { robotFrames } from './folk.js';
 
@@ -14,12 +14,12 @@ const make = (w, h, draw) => () => {
 };
 const drop = (p, x, y, r, ramp) => {
   p.blob(x, y + r * 0.25, r * 0.78, r * 0.75, ramp);
-  for (let j = 0; j < r * 0.9; j += 1) p.rect(Math.round(x - 0.5 - (j / r) * r * 0.5), Math.round(y - r + j), Math.max(1, Math.round((j / r) * r)), 1, j < 2 ? ramp[1] : ramp[2]);
+  for (let j = 0; j < r * 0.9; j += 1) p.rect(Math.round(x - 0.5 - (j / r) * r * 0.5), Math.round(y - r + j), Math.max(1, Math.round((j / r) * r)), 1, r > 7 ? slope(ramp, x - r * 0.4, y - r, x + r * 0.5, y, 0.8, 2.4) : j < 2 ? ramp[1] : ramp[2]);
   p.rect(x - r * 0.4, y, 1, Math.max(1, r * 0.4), ramp[0]);
 };
 const heart = (p, x, y, r, ramp) => {
   p.blob(x - r * 0.45, y - r * 0.2, r * 0.55, r * 0.55, ramp).blob(x + r * 0.45, y - r * 0.2, r * 0.55, r * 0.55, ramp);
-  for (let j = 0; j <= r; j += 1) p.rect(Math.round(x - r + j * 0.98), Math.round(y + j), Math.max(1, Math.round((r - j) * 2)), 1, j < r * 0.4 ? ramp[2] : ramp[3]);
+  for (let j = 0; j <= r; j += 1) p.rect(Math.round(x - r + j * 0.98), Math.round(y + j), Math.max(1, Math.round((r - j) * 2)), 1, tone(ramp, 2 + (j / r) * 1.1, 1));
 };
 const starShape = (p, x, y, r, ramp) => {
   for (let i = 0; i < 5; i += 1) {
@@ -80,7 +80,7 @@ export const iconArt = {
   letter: make(14, 10, (p) => p.round(0, 0, 14, 10, cream[1], 1).line(1, 1, 7, 6, cream[3]).line(12, 1, 7, 6, cream[3]).rect(1, 9, 12, 1, cream[2]).disc(7, 6, 1.8, 1.8, red[2])),
   trophy: make(13, 13, (p) => {
     p.eachIn(6.5, 4, 6.2, 3.6, (nx, ny) => (Math.hypot(nx, ny) > 0.7 ? yellow[2] : null));
-    p.round(3, 0, 7, 8, yellow[1], 1).rect(8, 1, 2, 6, yellow[2]).rect(4, 1, 1, 5, yellow[0]).rect(6, 8, 1, 2, yellow[3]).rect(3, 10, 7, 2, bark[2]).rect(3, 10, 7, 1, bark[1]);
+    p.round(3, 0, 7, 8, slope(yellow, 3, 0, 10, 7, 0.6, 2.6), 1).rect(4, 1, 1, 5, yellow[0]).rect(6, 8, 1, 2, yellow[3]).rect(3, 10, 7, 2, bark[2]).rect(3, 10, 7, 1, bark[1]);
   }),
   order: make(13, 13, (p) => p.round(1, 1, 11, 12, bark[1], 1).round(2, 3, 9, 9, cream[0]).rect(4, 0, 5, 3, metal[2]).rect(4, 5, 5, 1, cream[3]).rect(4, 7, 5, 1, cream[3]).rect(4, 9, 3, 1, cream[3])),
   check: mono(['.......gg', '......ggg', 'gg...ggg.', 'ggg.ggg..', '.ggggg...', '..ggg....', '...g.....']),
@@ -97,11 +97,11 @@ export const iconArt = {
   arrowUp: mono(['...w...', '..www..', '.wwwww.', 'www.www', 'ww...ww']),
   arrowDown: mono(['ww...ww', 'www.www', '.wwwww.', '..www..', '...w...']),
   // nave y equipo
-  wateringCan: make(15, 12, (p) => p.round(2, 4, 8, 8, blue[2], 1).rect(3, 5, 2, 6, blue[1]).line(10, 9, 13, 4, blue[2], 2).rect(12, 2, 3, 3, metal[1]).eachIn(5, 5, 4.6, 4.6, (nx, ny) => (ny < -0.1 && Math.hypot(nx, ny) > 0.74 ? blue[3] : null))),
-  fuel: make(11, 13, (p) => p.round(0, 2, 11, 11, red[2], 1).rect(1, 3, 3, 8, red[1]).rect(8, 3, 2, 9, red[3]).rect(2, 0, 4, 2, metal[2]).leaf(5, 11, 6, 5, 4, yellow)),
+  wateringCan: make(15, 12, (p) => p.round(2, 4, 8, 8, slope(blue, 2, 4, 9, 11, 0.7, 2.7), 1).line(10, 9, 13, 4, blue[2], 2).rect(12, 2, 3, 3, metal[1]).eachIn(5, 5, 4.6, 4.6, (nx, ny) => (ny < -0.1 && Math.hypot(nx, ny) > 0.74 ? blue[3] : null))),
+  fuel: make(11, 13, (p) => p.round(0, 2, 11, 11, slope(red, 0, 2, 10, 12, 0.7, 3), 1).rect(2, 0, 4, 2, metal[2]).leaf(5, 11, 6, 5, 4, yellow)),
   ship: make(16, 14, (p) => p.blob(8, 5, 5, 5, metal).blob(8, 4.5, 2.8, 2.6, blue).round(0, 6, 16, 3, red[2], 1).rect(1, 6, 6, 1, red[1]).rect(3, 9, 10, 4, metal[1]).rect(7, 10, 3, 3, bark[1])),
   hand: make(12, 13, (p) => p.round(2, 5, 9, 8, cream[1], 1).rect(2, 1, 2, 6, cream[1]).rect(5, 0, 2, 7, cream[1]).rect(8, 1, 2, 6, cream[1]).rect(0, 6, 2, 4, cream[1]).rect(3, 11, 7, 1, cream[2])),
-  seedBag: make(12, 13, (p) => p.round(1, 3, 10, 10, cream[2], 1).rect(2, 4, 3, 7, cream[1]).rect(3, 1, 6, 2, bark[1]).rect(3, 0, 1, 1, bark[1]).rect(8, 0, 1, 1, bark[1]).leaf(6, 11, 3, 6, 3, leaf).leaf(6, 11, 9, 6, 3, leaf)),
+  seedBag: make(12, 13, (p) => p.round(1, 3, 10, 10, slope(cream, 1, 3, 11, 12, 0.7, 2.8), 1).rect(3, 1, 6, 2, bark[1]).rect(3, 0, 1, 1, bark[1]).rect(8, 0, 1, 1, bark[1]).leaf(6, 11, 3, 6, 3, leaf).leaf(6, 11, 9, 6, 3, leaf)),
   tree: make(13, 14, (p) => p.rect(6, 8, 2, 6, bark[2]).canopy(6.5, 5, 6, 5, leaf, { lobes: 6, seed: 3, ticks: 3 })),
   treeHole: make(14, 12, (p) => p.eachIn(7, 9, 6.6, 2.8, () => bark[3]).rect(6, 3, 2, 6, bark[1]).leaf(7, 5, 2, 1, 4, leaf).leaf(7, 5, 12, 1, 4, leaf)),
   robot: robotIcon('water'),
@@ -120,13 +120,13 @@ export const iconArt = {
 for (const id of Object.keys(produce)) iconArt[id] = make(14, 14, (p) => produce[id](p, 7, 7.4, 5.8));
 
 export const bigArt = {
-  bigCan: make(21, 17, (p) => p.round(3, 6, 11, 11, blue[2], 2).rect(4, 7, 3, 8, blue[1]).rect(12, 8, 2, 7, blue[3]).line(14, 13, 18, 6, blue[2], 3).round(16, 2, 5, 4, metal[1]).eachIn(7, 7, 6.6, 6.4, (nx, ny) => (ny < -0.05 && Math.hypot(nx, ny) > 0.74 ? blue[3] : null))),
-  bigSeed: make(17, 19, (p) => p.round(1, 4, 15, 15, cream[2], 2).rect(2, 6, 4, 10, cream[1]).rect(4, 2, 9, 2, bark[1]).rect(4, 0, 2, 2, bark[1]).rect(11, 0, 2, 2, bark[1]).leaf(8.5, 16, 4, 9, 5, leaf).leaf(8.5, 16, 13, 8, 5, leaf)),
+  bigCan: make(21, 17, (p) => p.round(3, 6, 11, 11, slope(blue, 3, 6, 13, 16, 0.6, 3), 2).line(14, 13, 18, 6, blue[2], 3).round(16, 2, 5, 4, metal[1]).eachIn(7, 7, 6.6, 6.4, (nx, ny) => (ny < -0.05 && Math.hypot(nx, ny) > 0.74 ? blue[3] : null))),
+  bigSeed: make(17, 19, (p) => p.round(1, 4, 15, 15, slope(cream, 1, 4, 16, 18, 0.6, 2.9), 2).rect(4, 2, 9, 2, bark[1]).rect(4, 0, 2, 2, bark[1]).rect(11, 0, 2, 2, bark[1]).leaf(8.5, 16, 4, 9, 5, leaf).leaf(8.5, 16, 13, 8, 5, leaf)),
   bigTreeSeed: make(20, 20, (p) => p.rect(9, 9, 3, 7, bark[1]).canopy(10, 6, 7.5, 6, leaf, { lobes: 6, seed: 5, ticks: 4 }).eachIn(10, 16.5, 9, 3.4, (nx, ny) => (ny > -0.2 ? bark[2] : bark[3]))),
   bigShip: make(23, 19, (p) => p.blob(11.5, 7, 7, 7, metal).blob(11.5, 6.5, 4, 3.8, blue).round(0, 9, 23, 4, red[2], 1).rect(1, 9, 8, 1, red[1]).rect(4, 13, 15, 6, metal[1]).rect(10, 14, 4, 5, bark[1]).rect(6, 14, 2, 2, blue[1])),
   bigDropEmpty: make(15, 19, (p) => drop(p, 7.5, 9.6, 8.6, metal)),
-  bigHand: make(18, 19, (p) => p.round(3, 8, 13, 11, cream[1], 2).rect(3, 2, 3, 9, cream[1]).rect(7, 0, 3, 10, cream[1]).rect(11, 1, 3, 9, cream[1]).rect(15, 4, 2, 7, cream[1]).rect(0, 9, 3, 5, cream[1]).rect(5, 17, 9, 1, cream[2])),
-  bigMail: make(20, 15, (p) => p.round(0, 0, 20, 15, cream[1], 1).line(1, 1, 10, 9, cream[3], 2).line(18, 1, 10, 9, cream[3], 2).rect(1, 13, 18, 1, cream[2]).disc(10, 9, 2.6, 2.6, red[2]).set(9, 8, red[1])),
+  bigHand: make(18, 19, (p) => p.round(3, 8, 13, 11, slope(cream, 3, 6, 16, 19, 0.8, 2.3), 2).rect(3, 2, 3, 9, cream[1]).rect(7, 0, 3, 10, cream[1]).rect(11, 1, 3, 9, cream[1]).rect(15, 4, 2, 7, cream[1]).rect(0, 9, 3, 5, cream[1]).rect(5, 17, 9, 1, cream[2])),
+  bigMail: make(20, 15, (p) => p.round(0, 0, 20, 15, slope(cream, 0, 0, 20, 15, 0.6, 2.2), 1).line(1, 1, 10, 9, cream[3], 2).line(18, 1, 10, 9, cream[3], 2).rect(1, 13, 18, 1, cream[2]).disc(10, 9, 2.6, 2.6, red[2]).set(9, 8, red[1])),
   bigLeft: mono(['.....ww', '....www', '...wwww', '..wwwww', '.wwwwww', 'wwwwwww', '.wwwwww', '..wwwww', '...wwww', '....www', '.....ww']),
   bigRight: mono(['ww.....', 'www....', 'wwww...', 'wwwww..', 'wwwwww.', 'wwwwwww', 'wwwwww.', 'wwwww..', 'wwww...', 'www....', 'ww.....']),
   bigUp: mono(['.....w.....', '....www....', '...wwwww...', '..wwwwwww..', '.wwwwwwwww.', 'wwwwwwwwwww', '...wwwww...', '...wwwww...', '...wwwww...']),

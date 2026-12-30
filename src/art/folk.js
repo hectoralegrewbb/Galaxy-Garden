@@ -1,6 +1,6 @@
 // Personajes: el granjero, los robots ayudantes, los vecinos y los bichitos.
 import { palette, ramps } from './palette.js';
-import { PixelArt } from './pixelArt.js';
+import { PixelArt, slope, tone } from './pixelArt.js';
 import { produce } from './flora/produce.js';
 
 const { orange, metal, blue, skin, bark, cream, yellow, purple, leaf, leafCool, red, pink } = ramps;
@@ -17,13 +17,13 @@ function farmer({ left = 0, right = 0, liftL = 0, liftR = 0, bob = 0, arms = 'do
   const top = y - 24 + bob;
   // piernas y botas
   for (const [dx, off, lift] of [[-4, left, liftL], [4, right, liftR]]) {
-    p.rect(x + dx - 2 + off, y - 9 + bob - lift, 4, 7 - bob, orange[3]).rect(x + dx - 2 + off, y - 9 + bob - lift, 1, 6 - bob, orange[2]);
+    p.rect(x + dx - 2 + off, y - 9 + bob - lift, 4, 7 - bob, slope(orange, x + dx - 2 + off, y - 9, x + dx + 2 + off, y - 5, 1.9, 3));
     p.round(x + dx - 3 + off, y - 4 - lift, 7, 4, bark[2]).rect(x + dx - 2 + off, y - 4 - lift, 3, 1, bark[1]);
   }
   // mochila
-  p.round(x - 12, top + 8, 6, 9, metal[2]).rect(x - 12, top + 9, 2, 6, metal[1]);
+  p.round(x - 12, top + 8, 6, 9, slope(metal, x - 12, top + 8, x - 7, top + 17, 0.8, 2.6));
   // cuerpo: enterito naranja con pechera
-  p.round(x - 7, top + 6, 14, 12, orange[2], 2).rect(x - 6, top + 7, 5, 8, orange[1]).rect(x + 4, top + 8, 2, 8, orange[3]);
+  p.round(x - 7, top + 6, 14, 12, slope(orange, x - 7, top + 6, x + 7, top + 15, 0.75, 3), 2);
   p.rect(x - 7, top + 15, 14, 2, bark[2]).rect(x - 1, top + 15, 3, 2, yellow[1]);
   // brazos
   const glove = (gx, gy) => p.disc(gx, gy, 2.2, 2.2, cream[1]);
@@ -44,8 +44,8 @@ function farmer({ left = 0, right = 0, liftL = 0, liftR = 0, bob = 0, arms = 'do
   p.blob(x, hy, 11, 10.5, metal, { gloss: false });
   p.rect(x - 7, hy + 9, 14, 2, metal[2]).rect(x - 6, hy + 9, 6, 1, metal[1]);
   p.round(x - 12, hy - 2, 3, 6, orange[2]).rect(x - 12, hy - 1, 1, 3, orange[1]);
-  p.disc(x + 2, hy + 0.5, 8.4, 6.9, metal[3]);
-  p.eachIn(x + 2.5, hy + 0.5, 7.6, 6.1, (nx, ny) => (ny < -0.45 ? visor[1] : ny < 0.35 ? visor[2] : visor[3]));
+  p.disc(x + 2, hy + 0.5, 8.4, 6.9, slope(metal, x - 6, hy - 6, x + 9, hy + 7, 3, 1.8));
+  p.eachIn(x + 2.5, hy + 0.5, 7.6, 6.1, (nx, ny) => tone(visor, 1 + (ny + nx * 0.25 + 0.85) * 1.15));
   // el brillo recorre el visor cada tanto (en lugar del parpadeo)
   const shine = glint ? 5 : 0;
   p.line(x - 2 + shine, hy - 1, x + shine, hy - 4, '#ffffff', 2).line(x + 2 + shine, hy - 2, x + 3 + shine, hy - 4, visor[0]);
@@ -133,10 +133,10 @@ const faces = {
   // Capitan Tuerca: robot viejo con gorra de comandante
   capitan: (p) => {
     p.round(5, 20, 16, 6, blue[3], 2).rect(12, 21, 2, 2, yellow[1]);
-    p.round(4, 8, 18, 14, metal[2], 2).rect(5, 9, 7, 9, metal[1]);
+    p.round(4, 8, 18, 14, slope(metal, 4, 8, 20, 20, 0.8, 2.7), 2);
     p.round(6, 11, 14, 7, '#2a2457').rect(8, 13, 3, 3, leafCool[0]).rect(15, 13, 3, 3, leafCool[0]);
     p.rect(10, 20, 6, 1, metal[3]);
-    p.eachIn(13, 7, 10, 3, () => blue[3]).round(6, 1, 14, 6, blue[2], 2).rect(7, 2, 5, 2, blue[1]).rect(12, 3, 2, 2, yellow[1]);
+    p.eachIn(13, 7, 10, 3, () => blue[3]).round(6, 1, 14, 6, slope(blue, 6, 1, 18, 7, 0.8, 2.6), 2).rect(12, 3, 2, 2, yellow[1]);
   },
   // Maestra Cometa: piel celeste y pelo como cola de cometa
   maestra: (p) => {
@@ -163,7 +163,7 @@ const faces = {
     p.blob(13, 14, 9, 9, leaf);
     p.disc(13, 14, 5, 5, '#ffffff').disc(14, 14.5, 2.6, 2.6, ink).set(13, 13, '#ffffff');
     smile(p, 13, 20);
-    p.eachIn(13, 9, 9.5, 6, (nx, ny) => (ny < 0.1 ? (nx < 0 ? red[1] : red[2]) : null)).round(1, 8, 8, 3, red[3]);
+    p.eachIn(13, 9, 9.5, 6, (nx, ny) => (ny < 0.1 ? tone(red, 1.4 + nx * 0.9 + ny * 0.5) : null)).round(1, 8, 8, 3, red[3]);
     p.line(18, 4, 21, 1, leaf[3]).disc(21.5, 1.5, 1.6, 1.6, yellow[1]);
   },
 };

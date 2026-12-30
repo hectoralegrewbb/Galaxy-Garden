@@ -1,6 +1,7 @@
 // Frutos y verduras sueltos. La misma funcion dibuja el icono, el boton grande y la fruta del arbol:
 // solo cambia el radio (r).
 import { ramps } from '../palette.js';
+import { slope, tone } from '../dither.js';
 
 const { leaf, red, orange, yellow, pink, purple, blue, bark, cream, star, leafCool } = ramps;
 
@@ -36,7 +37,7 @@ export const produce = {
     crown(p, x, y - r * 0.4, r);
     for (let j = 0; j <= r * 1.35; j += 1) {
       const w = Math.max(0.6, r * 0.52 * (1 - j / (r * 1.5)));
-      for (let i = -Math.ceil(w); i <= Math.ceil(w); i += 1) if (Math.abs(i) <= w) p.set(x + i, y - r * 0.4 + j, i < -w * 0.3 ? orange[1] : i > w * 0.5 ? orange[3] : orange[2]);
+      for (let i = -Math.ceil(w); i <= Math.ceil(w); i += 1) if (Math.abs(i) <= w) p.set(x + i, y - r * 0.4 + j, tone(orange, 1.7 + (i / Math.max(1, w)) * 1.1 + (j / r) * 0.25, r > 4 ? 2 : 0));
     }
     if (r > 4) p.set(x - 1, y - r * 0.1, orange[0]).set(x, y + r * 0.25, orange[3]).set(x + 1, y + r * 0.25, orange[3]);
   },
@@ -49,7 +50,7 @@ export const produce = {
     for (let j = 0; j <= r * 1.6; j += 1) {
       const t = j / (r * 1.6);
       const w = r * 0.86 * Math.sqrt(Math.max(0, 1 - t ** 1.7)) * (0.82 + 0.18 * Math.min(1, j / 2));
-      for (let i = -Math.ceil(w); i <= Math.ceil(w); i += 1) if (Math.abs(i) <= w) p.set(x + i, y - r * 0.6 + j, i < -w * 0.25 && t < 0.5 ? red[1] : i > w * 0.4 || t > 0.75 ? red[3] : red[2]);
+      for (let i = -Math.ceil(w); i <= Math.ceil(w); i += 1) if (Math.abs(i) <= w) p.set(x + i, y - r * 0.6 + j, tone(red, 1.2 + (i / Math.max(1, w)) * 0.8 + t * 1.3, r > 4 ? 2 : 0));
     }
     if (r > 3) for (const [dx, dy] of [[-0.4, 0], [0.3, -0.1], [0, 0.4], [-0.1, -0.25], [0.45, 0.3]]) p.set(x + dx * r, y + dy * r, yellow[1]);
     crown(p, x, y - r * 0.45, r * 0.62);
@@ -112,7 +113,7 @@ export const produce = {
   apple: (p, x, y, r) => {
     p.blob(x - r * 0.3, y + r * 0.1, r * 0.66, r * 0.82, red);
     p.blob(x + r * 0.32, y + r * 0.1, r * 0.64, r * 0.82, red, { gloss: false, bias: -0.2 });
-    p.eachIn(x, y, r * 0.4, r * 0.7, (nx, ny) => (ny > -0.4 ? red[2] : null));
+    p.eachIn(x, y, r * 0.4, r * 0.7, (nx, ny) => (ny > -0.4 ? tone(red, 1.35 + ny * 0.9 + nx * 0.5, r > 4 ? 2 : 0) : null));
     topLeaf(p, x, y - r * 0.5, r);
   },
   orange: (p, x, y, r) => {
@@ -124,7 +125,7 @@ export const produce = {
     p.eachIn(x, y, r, r, (nx, ny) => {
       const inner = Math.hypot(nx - 0.55, ny + 0.5);
       if (inner < 0.88) return null;
-      return inner > 1.28 ? yellow[1] : inner > 1.02 ? yellow[2] : yellow[3];
+      return tone(yellow, 1 + (1.42 - inner) * 4);
     });
     p.set(x + r * 0.9, y + r * 0.45, bark[3]).set(x - r * 0.5, y - r * 0.85, bark[3]).set(x - r * 0.45, y - r * 0.95, bark[3]);
     return p;
@@ -151,18 +152,18 @@ export const produce = {
     if (r < 3.4) return p.blob(x, y + 1, r * 0.8, r * 0.8, avocadoSmall).blob(x, y - r * 0.5, r * 0.5, r * 0.6, avocadoSmall);
     p.blob(x, y + r * 0.3, r * 0.76, r * 0.68, leafCool);
     p.blob(x - r * 0.04, y - r * 0.3, r * 0.48, r * 0.62, leafCool, { bias: 0.1 });
-    p.disc(x, y + r * 0.28, r * 0.52, r * 0.46, '#eef0a0');
+    p.disc(x, y + r * 0.28, r * 0.52, r * 0.46, slope(avocadoSmall, x - r * 0.5, y - r * 0.2, x + r * 0.5, y + r * 0.8, 0, 1.3));
     p.disc(x, y - r * 0.22, r * 0.28, r * 0.4, '#eef0a0');
     return p.blob(x, y + r * 0.34, r * 0.3, r * 0.3, bark);
   },
   coconut: (p, x, y, r) => {
     p.blob(x, y, r * 0.9, r * 0.88, bark);
     if (r < 3.4) return p;
-    p.disc(x + r * 0.12, y + r * 0.1, r * 0.6, r * 0.56, cream[1]);
+    p.disc(x + r * 0.12, y + r * 0.1, r * 0.6, r * 0.56, slope(cream, x - r * 0.4, y - r * 0.4, x + r * 0.6, y + r * 0.6, 0.5, 2));
     return p.disc(x + r * 0.16, y + r * 0.14, r * 0.38, r * 0.34, blue[0]);
   },
   moon: (p, x, y, r) => {
-    p.eachIn(x, y, r * 0.95, r * 0.95, (nx, ny) => (Math.hypot(nx - 0.5, ny + 0.22) < 0.78 ? null : nx * 0.55 + ny * 0.83 < -0.2 ? star[0] : nx * 0.55 + ny * 0.83 < 0.5 ? star[1] : star[2]));
+    p.eachIn(x, y, r * 0.95, r * 0.95, (nx, ny) => (Math.hypot(nx - 0.5, ny + 0.22) < 0.78 ? null : tone(star, 0.75 + (nx * 0.55 + ny * 0.83) * 1.7, r > 3.4 ? 2 : 0)));
     if (r > 3.4) p.set(x + r * 0.5, y - r * 0.2, star[1]).set(x + r * 0.75, y + r * 0.25, star[2]);
   },
 };

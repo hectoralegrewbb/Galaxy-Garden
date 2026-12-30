@@ -31,7 +31,16 @@ export function drawPanel(g, x, y, w, h, fill = uiColors.panel, options = {}) {
   g.fillStyle(border, 1).fillRect(x + 3, y, w - 6, h).fillRect(x, y + 3, w, h - 6).fillRect(x + 1, y + 1, w - 2, h - 2);
   g.fillStyle(fill, 1).fillRect(x + 3, y + 1, w - 6, h - 2).fillRect(x + 1, y + 3, w - 2, h - 6).fillRect(x + 2, y + 2, w - 4, h - 4);
   if (options.light !== undefined) g.fillStyle(options.light, 1).fillRect(x + 3, y + 1, w - 6, 1).fillRect(x + 2, y + 2, 1, 1).fillRect(x + w - 3, y + 2, 1, 1);
+  if (options.light !== undefined && h > 60) {
+    ditherRow(g, x + 3, y + 2, w - 6, 2, 0);
+    ditherRow(g, x + 3, y + 3, w - 6, 4, 1);
+  }
   if (options.dark !== undefined) g.fillStyle(options.dark, 1).fillRect(x + 3, y + h - 3, w - 6, 2).fillRect(x + 2, y + h - 4, w - 4, 1);
+}
+
+// Fila tramada: every 2 = ajedrez, 4 = uno de cada cuatro. phase corre la fila para que la trama encaje
+function ditherRow(g, x, y, w, every, phase = 0) {
+  for (let i = phase; i < w; i += every) g.fillRect(x + i, y, 1, 1);
 }
 
 // Barra de avance redondeada
@@ -154,7 +163,16 @@ export class PixelButton {
     g.fillStyle(dark, 1).fillRect(3, press + 1, w - 6, h - press - 2).fillRect(1, press + 3, w - 2, h - press - 6).fillRect(2, press + 2, w - 4, h - press - 4);
     const face = h - 4 - (press ? 1 : 0);
     g.fillStyle(fill, 1).fillRect(3, press + 1, w - 6, face - press).fillRect(1, press + 3, w - 2, face - press - 4).fillRect(2, press + 2, w - 4, face - press - 2);
-    if (this.enabled) g.fillStyle(0xffffff, 0.5).fillRect(3, press + 1, w - 6, 1).fillRect(2, press + 2, 1, 2);
+    if (this.enabled) {
+      // volumen con trama: la cara baja hacia el tono del labio
+      g.fillStyle(dark, 1);
+      ditherRow(g, 3, face - 1, w - 6, 2, 0);
+      ditherRow(g, 2, face - 2, w - 4, 2, 1);
+      ditherRow(g, 2, face - 3, w - 4, 4, 0);
+      ditherRow(g, 2, face - 5, w - 4, 4, 2);
+      g.fillStyle(0xffffff, 0.5).fillRect(3, press + 1, w - 6, 1).fillRect(2, press + 2, 1, 2);
+      ditherRow(g, 3, press + 2, w - 6, 2, 0);
+    }
     const cx = w / 2;
     const cy = Math.floor((h - 3) / 2) + press;
     let iconX = cx;

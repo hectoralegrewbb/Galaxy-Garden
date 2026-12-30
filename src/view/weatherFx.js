@@ -1,5 +1,8 @@
 // Clima en la superficie, en coordenadas de pantalla: gotas con salpicadura, polvo, hojas y rafagas,
 // copos y estrellas fugaces. Todo en un Graphics y en pixeles enteros. Las nubes son sprites.
+import { gradient } from '../art/palette.js';
+import { bayer4, pack, pick } from '../art/dither.js';
+
 const cloudCount = 5;
 const limits = { rain: 95, dust: 80, wind: 34, snow: 90, stars: 7 };
 const rates = { rain: 95, dust: 70, wind: 14, snow: 42, stars: 2.4 };
@@ -139,20 +142,19 @@ export class WeatherFx {
   }
 }
 
-// Arcoiris: medio aro de seis franjas, se dibuja una vez y despues solo cambia su transparencia
-export function rainbowCanvas(radius = 132) {
-  const colors = [[226, 85, 90], [255, 162, 70], [255, 224, 99], [122, 206, 98], [104, 178, 240], [160, 124, 214]];
+// Arcoiris: medio aro que recorre el circulo cromatico con trama. Los bordes se deshacen en el cielo
+export function rainbowCanvas(radius = 132, thick = 26) {
+  const tones = gradient(['#e2555a', '#ffa246', '#ffe063', '#7ace62', '#68b2f0', '#a07cd6'], 11).map(pack);
   const canvas = document.createElement('canvas');
   canvas.width = radius * 2;
   canvas.height = radius;
   const ctx = canvas.getContext('2d');
   const image = ctx.createImageData(canvas.width, canvas.height);
+  const pixels = new Uint32Array(image.data.buffer);
   for (let y = 0; y < canvas.height; y += 1) for (let x = 0; x < canvas.width; x += 1) {
-    const band = Math.floor((radius - Math.hypot(x + 0.5 - radius, y + 0.5 - radius)) / 4);
-    if (band < 0 || band >= colors.length) continue;
-    const i = (y * canvas.width + x) * 4;
-    [image.data[i], image.data[i + 1], image.data[i + 2]] = colors[band];
-    image.data[i + 3] = 255;
+    const t = (radius - Math.hypot(x + 0.5 - radius, y + 0.5 - radius)) / thick;
+    if (t < 0 || t > 1 || Math.min(t, 1 - t) * 7 < bayer4[(y & 3) * 4 + (x & 3)]) continue;
+    pixels[y * canvas.width + x] = pick(tones, t * 10, x, y, 1);
   }
   ctx.putImageData(image, 0, 0);
   return canvas;

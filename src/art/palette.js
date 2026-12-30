@@ -1,3 +1,7 @@
+import { hueRamp } from './color.js';
+
+export { hexToInt, hexToRgb, mixHex, mixHue, relight, gradient } from './color.js';
+
 // Paleta unica de Galaxy Garden. Todo el arte (sprites, planeta, UI y letras) sale de aca.
 export const palette = {
   k: '#2b2135', // contorno
@@ -34,9 +38,9 @@ export const palette = {
   E: '#d0587e',
 };
 
-// Rampas de 4 tonos [brillo, claro, medio, oscuro] para dar volumen. Los tonos giran hacia el violeta
-// en la sombra y hacia el amarillo en la luz, igual en todo el juego.
-export const ramps = {
+// Rampas de 4 tonos [brillo, claro, medio, oscuro] para dar volumen. hueRamp les gira el tono: hacia el
+// amarillo en la luz y hacia el violeta en la sombra, igual en todo el juego. Entre tono y tono va trama.
+const baseRamps = {
   leaf: ['#d3f07a', '#97d95a', '#58b350', '#2f8049'],
   leafCool: ['#a8e58a', '#5fc077', '#349663', '#1d6852'],
   leafWarm: ['#eaf28a', '#b9d957', '#84b048', '#4f7f40'],
@@ -57,6 +61,7 @@ export const ramps = {
   skin: ['#ffe2c4', '#f7c196', '#df9670', '#ab6758'],
   star: ['#ffffff', '#fff3b0', '#ffd257', '#d88b3a'],
 };
+export const ramps = Object.fromEntries(Object.entries(baseRamps).map(([name, tones]) => [name, hueRamp(tones)]));
 
 // Colores del planeta (suelo seco a vivo) y del espacio.
 export const planetColors = {
@@ -76,19 +81,3 @@ export const spaceColors = {
   nebula: ['#2a2457', '#3a2a6a', '#24305e'],
   starColors: ['#f4f1e8', '#ffe98a', '#b8e4ff', '#ff9ab8'],
 };
-
-export function hexToInt(hex) {
-  return parseInt(hex.slice(1), 16);
-}
-
-export function hexToRgb(hex) {
-  const value = hexToInt(hex);
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-export function mixHex(a, b, t) {
-  const ca = hexToRgb(a);
-  const cb = hexToRgb(b);
-  const out = ca.map((v, i) => Math.round(v + (cb[i] - v) * t));
-  return '#' + out.map((v) => v.toString(16).padStart(2, '0')).join('');
-}

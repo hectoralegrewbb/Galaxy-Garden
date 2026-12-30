@@ -1,22 +1,9 @@
 // El kit de dibujo del juego. Todo el arte (plantas, robots, nave, iconos, retratos) sale de estas
 // piezas, asi comparte luz (arriba a la izquierda), rampas de color, contorno y tamaño de pixel.
 import { palette } from './palette.js';
+import { flatArt, mapColor, pack, resolveBlends, tone } from './dither.js';
 
-const packed = new Map();
-
-// '#rrggbb' a entero de ImageData (little endian: ABGR)
-export function pack(hex) {
-  let value = packed.get(hex);
-  if (value === undefined) {
-    const n = parseInt(hex.slice(1), 16);
-    value = (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
-    packed.set(hex, value);
-  }
-  return value;
-}
-
-export const unpack = (value) => [value & 255, (value >> 8) & 255, (value >> 16) & 255];
-const repack = (r, g, b) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+export { pack, unpack, slope, tone } from './dither.js';
 
 // Azar fijo por dibujo: el mismo sprite sale siempre igual
 export function noise(seed) {
@@ -42,11 +29,13 @@ export class PixelArt {
     return art;
   }
 
+  // color: '#rrggbb', un tono mezclado (numero) o un pincel (x, y) -> color
   set(x, y, color) {
     x = Math.round(x);
     y = Math.round(y);
     if (x < 0 || y < 0 || x >= this.width || y >= this.height) return this;
-    this.data[y * this.width + x] = color ? pack(color) : 0;
+    const value = typeof color === 'function' ? color(x, y) : color;
+    this.data[y * this.width + x] = !value ? 0 : typeof value === 'number' ? value : pack(value);
     return this;
   }
 
@@ -86,14 +75,16 @@ export class PixelArt {
     return this;
   }
 
-  // Volumen redondo con la luz del juego (bandas curvas desde un foco arriba a la izquierda).
+  // Volumen redondo con la luz del juego: el tono baja al alejarse de un foco arriba a la izquierda y
+  // entre tono y tono va trama. Los dibujos muy chicos quedan lisos para que se lean.
   // ramp: [brillo, claro, medio, oscuro]. bias > 0 aclara, < 0 oscurece.
-  blob(cx, cy, rx, ry, ramp, { gloss = true, bias = 0 } = {}) {
+  blob(cx, cy, rx, ry, ramp, { gloss = true, bias = 0, grain } = {}) {
+    const small = Math.min(rx, ry);
+    const level = grain ?? (small < 3.6 ? 0 : small < 6 ? 1 : 2);
     return this.eachIn(cx, cy, rx, ry, (nx, ny) => {
       const away = Math.hypot(nx + 0.38, ny + 0.5) - bias;
-      if (gloss && away < 0.36) return ramp[0];
-      if (away < 0.86) return ramp[1];
-      return away < 1.3 ? ramp[2] : ramp[3];
+      const v = away < 0.86 ? 0.5 + (away - 0.34) * 1.92 : 1.5 + (away - 0.86) * 2.25;
+      return tone(ramp, gloss ? v : Math.max(1, v), level);
     });
   }
 
@@ -140,7 +131,10 @@ export class PixelArt {
         const across = -dx * uy + dy * ux;
         const limit = half * Math.sin(Math.PI * Math.min(1, Math.max(0, along)) ** 0.8) + 0.35;
         if (Math.abs(across) > limit) continue;
-        this.set(x, y, across * side > 0.3 ? ramp[1] : across * side > -limit * 0.45 ? ramp[2] : ramp[3]);
+        // la nervadura corta la luz; a lo largo, la punta recibe mas que la base
+        const lit = across * side;
+        if (flatArt || width < 4.5 || length < 9) this.set(x, y, lit > 0.3 ? ramp[1] : lit > -limit * 0.45 ? ramp[2] : ramp[3]);
+        else this.set(x, y, tone(ramp, lit > 0.3 ? 1.75 - along * 1.35 : 2.9 - along * 0.95 + (lit < -limit * 0.45 ? 0.5 : 0), width < 6 ? 1 : 2));
       }
     }
     return this;
@@ -193,13 +187,15 @@ export class PixelArt {
     return copy;
   }
 
-  // Cambia cada pixel con fn(r, g, b, x, y) -> [r, g, b]
+  // Cambia cada color con fn(r, g, b) -> [r, g, b]. La trama se conserva
   recolor(fn) {
     const copy = this.clone();
+    const done = new Map();
     for (let i = 0; i < copy.data.length; i += 1) {
-      if (!copy.data[i]) continue;
-      const [r, g, b] = fn(...unpack(copy.data[i]), i % this.width, Math.floor(i / this.width));
-      copy.data[i] = repack(Math.round(r), Math.round(g), Math.round(b));
+      const value = copy.data[i];
+      if (!value) continue;
+      if (!done.has(value)) done.set(value, mapColor(value, fn));
+      copy.data[i] = done.get(value);
     }
     return copy;
   }
@@ -220,11 +216,12 @@ export class PixelArt {
     return out;
   }
 
-  toCanvas() {
+  // ox, oy: ancla del dibujo; fija la trama para que no salte entre giros
+  toCanvas(ox = 0, oy = 0) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, this.width);
     canvas.height = Math.max(1, this.height);
-    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.data.buffer.slice(0)), this.width, this.height), 0, 0);
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(resolveBlends(this.data, this.width, ox, oy).buffer), this.width, this.height), 0, 0);
     return canvas;
   }
 }

@@ -49,7 +49,7 @@ export class FarmScene extends Phaser.Scene {
     this.planetView = null;
     this.traveling = false;
     this.starfield = new Starfield(this);
-    this.tint = this.add.rectangle(0, 0, 8, 8, 0xc98a4e, 0).setOrigin(0).setDepth(12);
+    this.tint = this.add.rectangle(0, 0, 8, 8, 0xc98a4e, 0).setOrigin(0).setDepth(12).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.galaxy = new GalaxyRenderer(this);
     this.camAngle = 0;
     this.saveTimer = 0;
@@ -418,13 +418,21 @@ export class FarmScene extends Phaser.Scene {
     }
   }
 
-  // Un solo tinte de pantalla: la hora del dia mas lo que ponga el clima
+  // El cielo de la hora; con polvo se tiñe de ocre desde el horizonte
+  skyNow() {
+    const sky = skyAt(this.state.clock);
+    const { weather } = this.planetState;
+    if (weather.kind !== 'dust') return sky;
+    const amount = Math.round(this.weatherView().intensity * 6) / 6;
+    return { ...sky, sky: sky.sky.map((color, i) => mixHex(color, ['#f7d79a', '#dba06c', '#8f6276'][i], amount * 0.75)) };
+  }
+
+  // Luz de la escena: la hora del dia y el clima multiplican los colores, asi no se lavan ni se agrisan
   updateTint(weather, sky) {
-    const mood = { dust: ['#c98a4e', 0.2], rain: ['#2a4a8a', 0.16], snow: ['#dbe8ff', 0.1], stars: ['#2a1f6a', sky.night ? 0 : 0.34], wind: ['#d6f0e4', 0.05] }[weather.kind];
-    const strong = mood ? mood[1] * weather.intensity : 0;
-    const total = sky.tintAlpha + strong;
-    const color = total > 0 ? mixHex(sky.tint, mood ? mood[0] : sky.tint, strong / total) : sky.tint;
-    this.tint.setFillStyle(hexToInt(color), Math.min(0.42, total)).setVisible(total > 0.01 && this.views.mode === 'surface');
+    const mood = { dust: ['#ffdcae', 0.7], rain: ['#9fb6e4', 0.6], snow: ['#d6e2ff', 0.55], stars: ['#a497ea', sky.night ? 0 : 0.75], wind: ['#dff5ea', 0.4] }[weather.kind];
+    const hour = mixHex('#ffffff', sky.tint, sky.tintAlpha);
+    const color = mood ? mixHex(hour, mood[0], mood[1] * weather.intensity * (1 - sky.tintAlpha * 0.6)) : hour;
+    this.tint.setFillStyle(hexToInt(color), 1).setVisible(color !== '#ffffff' && this.views.mode === 'surface');
   }
 
   ownedSeeds() {
@@ -564,7 +572,7 @@ export class FarmScene extends Phaser.Scene {
     const life = planetLife(this.planetState);
     this.action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
     const weather = this.weatherView();
-    const sky = skyAt(this.state.clock);
+    const sky = this.skyNow();
     const onSurface = this.views.mode === 'surface' || this.surface.container.visible;
     const atmosphere = Math.min(1, life * 1.3);
     this.updateTint(weather, sky);

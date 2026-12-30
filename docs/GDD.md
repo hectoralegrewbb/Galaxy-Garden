@@ -95,6 +95,11 @@ Reglas que cumple todo lo que se dibuja, de una planta a un botón:
 1. **Un solo tamaño de píxel** en mundo, interfaz y letras. El juego elige el tamaño lógico para que cada píxel de arte ocupe un número entero de píxeles de pantalla.
 2. **Nada se escala ni se gira en vivo.** `SpriteBank` arma cada giro en pasos de 4° y pone el contorno después. El viento mece de a píxel entero.
 3. **Luz desde arriba a la izquierda** y rampas de 4 tonos (`palette.js`).
+   - **Giro de tono:** la luz va hacia el amarillo y la sombra hacia el violeta; la saturación máxima queda en los medios. Se calcula en OKLCH (`color.js`), nunca aclarando u oscureciendo en RGB.
+   - **Dithering:** entre dos tonos vecinos va trama de Bayer (`dither.js`), 2x2 en sprites y 4x4 en cielo y planeta. En sprites se resuelve después del giro. Los dibujos de menos de 4 px de radio quedan lisos para que se lean.
+   - **Cielo y planeta** se pintan en la grilla de la pantalla (`skyPainter.js`, `planetPainter.js`): al caminar, la luz y la trama no giran.
+   - **Hora y clima** multiplican los colores de la escena; no se usa un velo encima.
+   - `?arte=plano` muestra todo con un color por pieza, para comparar.
 4. **Contorno de 1 píxel** color `#2b2135`.
 5. **Todo sale del mismo kit** (`pixelArt.js`): agregar una fruta es sumar su dibujo y su fila en `crops.js`.
 6. **El granjero no muestra el rostro:** casco con visor cerrado. El brillo recorre el visor cada tanto.

@@ -10,6 +10,7 @@ import { propArt, flatProps, cloudArt } from './props.js';
 import { iconArt, bigArt } from './icons.js';
 import { minis } from './minis.js';
 import { ramps } from './palette.js';
+import { fromLch, hexToRgb, rgbToHex, toLch } from './color.js';
 import { PixelArt, scale2x, pack, unpack } from './pixelArt.js';
 
 const stepSize = (4 * Math.PI) / 180;
@@ -17,7 +18,11 @@ const maxTextures = 1000;
 const goldTones = ramps.yellow.map((hex) => unpack(pack(hex)));
 
 const looks = {
-  wilt: (art) => art.recolor((r, g, b) => [r * 0.45 + 92, g * 0.45 + 66, b * 0.45 + 39]),
+  // sed: el tono gira hacia el ocre y pierde saturacion, la luz casi no cambia
+  wilt: (art) => art.recolor((r, g, b) => {
+    const [L, C, h] = toLch(rgbToHex([r, g, b]));
+    return hexToRgb(fromLch([L * 0.86 + 0.02, C * 0.45 + 0.035, h + (((62 - h + 540) % 360) - 180) * 0.75]));
+  }),
   gold: (art) => art.recolor((r, g, b) => {
     const light = (r * 0.35 + g * 0.5 + b * 0.15) / 255;
     return goldTones[light > 0.72 ? 0 : light > 0.52 ? 1 : light > 0.34 ? 2 : 3];
@@ -159,7 +164,7 @@ export class SpriteBank {
       const art = base.outline ? turned.art.outlined() : turned.art;
       const pad = base.outline ? 1 : 0;
       frame = { key: 'v:' + id, ax: Math.round(turned.ax + pad), ay: Math.round(turned.ay + pad), used: 0 };
-      frame.texture = this.textures.addCanvas(frame.key, art.toCanvas());
+      frame.texture = this.textures.addCanvas(frame.key, art.toCanvas(frame.ax, frame.ay));
       this.frames.set(id, frame);
       if (this.frames.size > maxTextures) this.prune();
     }

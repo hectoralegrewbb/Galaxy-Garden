@@ -1,7 +1,7 @@
 // Vista de planeta completo: el planeta redibujado chico, con minis de cada planta, los robots en
 // orbita, el clima alrededor y el granjero parado arriba. Misma grilla de pixeles que la superficie.
 import { planets } from '../config/planets.js';
-import { PlanetRim, paintSmallPlanet } from '../art/planetPainter.js';
+import { PlanetPainter } from '../art/planetPainter.js';
 import { miniKey } from '../art/minis.js';
 import { angleDelta, polarToLocal } from '../model/planetLayout.js';
 import { lifeSampler, lifeSignature } from './lifeField.js';
@@ -24,8 +24,6 @@ export class PlanetViewRenderer {
       return made;
     };
     this.make = image;
-    this.halo = scene.add.graphics();
-    this.container.add(this.halo);
     this.planetImage = image();
     this.trees = layout.plots.filter((plot) => plot.slot === 'tree').map((plot) => ({ plot, image: image() }));
     this.ship = image();
@@ -45,10 +43,16 @@ export class PlanetViewRenderer {
 
   resize(width, height, radius) {
     const next = Math.max(24, Math.round(radius));
-    if (next !== this.radius || !this.rim) {
+    if (next !== this.radius || !this.painter) {
       this.radius = next;
-      this.rim = new PlanetRim(next, Math.max(0.2, Math.min(0.5, next / 160)));
+      this.painter = new PlanetPainter(next, { seed: planets[this.planetId].seed, detail: Math.max(0.2, Math.min(0.5, next / 160)), halo: 15 });
+      const { textures } = this.scene;
+      this.planetImage.setTexture('__DEFAULT');
+      if (textures.exists(this.planetKey)) textures.remove(this.planetKey);
+      this.texture = textures.addCanvas(this.planetKey, this.painter.canvas);
+      this.planetImage.setTexture(this.planetKey).setOrigin(0.5);
       this.signature = '';
+      this.cooldown = 0;
     }
     this.container.setPosition(Math.round(width / 2), Math.round(height / 2 + 6));
   }
@@ -58,15 +62,6 @@ export class PlanetViewRenderer {
     const p = polarToLocal(rel, this.radius + lift);
     this.bank.apply(image, key, { angle: rel });
     return image.setVisible(true).setPosition(Math.round(p.x), Math.round(p.y));
-  }
-
-  repaint(plots, planetLife, snow) {
-    const canvas = paintSmallPlanet(this.radius, lifeSampler(this.layout, plots, planetLife), { dryTop: planets[this.planetId].dryTop, planetLife, seed: planets[this.planetId].seed, rim: this.rim, snow });
-    if (this.scene.textures.exists(this.planetKey)) this.scene.textures.remove(this.planetKey);
-    this.scene.textures.addCanvas(this.planetKey, canvas);
-    this.planetImage.setTexture(this.planetKey).setOrigin(0.5);
-    const g = this.halo.clear();
-    if (planetLife > 0.05) [[13, 0.1], [9, 0.14], [5, 0.2]].forEach(([r, a]) => g.fillStyle(0xb8e4ff, a * Math.min(1, planetLife * 1.6)).fillCircle(0, 0, this.radius + r));
   }
 
   // view: { dt, camAngle, plots, planetLife, farmer, bots, showTreeSpots, weather, mail }
@@ -79,9 +74,9 @@ export class PlanetViewRenderer {
     if (sig !== this.signature && this.cooldown <= 0) {
       this.signature = sig;
       this.cooldown = 0.5;
-      this.repaint(view.plots, view.planetLife, snow);
+      this.painter.setGround({ lifeAt: lifeSampler(this.layout, view.plots, view.planetLife), dryTop: planets[this.planetId].dryTop, planetLife: view.planetLife, snow });
     }
-    this.planetImage.setRotation(-this.cam);
+    if (this.painter.draw(this.cam)) this.texture.refresh();
     this.put(this.ship, 'miniShip', 0, 0);
     this.put(this.tank, 'miniTank', -13 / this.radius, 0);
     this.put(this.mail, 'miniMail', 14 / this.radius, 0);

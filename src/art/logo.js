@@ -1,6 +1,6 @@
 // Logo del titulo: letras gordas redondeadas con volumen, dibujadas con el mismo kit.
 import { ramps } from './palette.js';
-import { PixelArt, scale2x } from './pixelArt.js';
+import { PixelArt, scale2x, tone } from './pixelArt.js';
 
 const letters = {
   G: ['.####', '##...', '##.##', '##..#', '.####'],
@@ -25,7 +25,7 @@ function word(text, ramp) {
   for (let y = 0; y < big.height; y += 1) for (let x = 0; x < big.width; x += 1) if (at(x, y)) out.rect(x, y + 1, 1, 3, ramp[3]);
   for (let y = 0; y < big.height; y += 1) for (let x = 0; x < big.width; x += 1) {
     if (!at(x, y)) continue;
-    out.set(x, y, !at(x, y - 1) || !at(x, y - 2) ? ramp[0] : y > big.height * 0.58 ? ramp[2] : ramp[1]);
+    out.set(x, y, !at(x, y - 1) || !at(x, y - 2) ? ramp[0] : tone(ramp, 0.7 + (y / big.height) * 1.7));
   }
   return out;
 }

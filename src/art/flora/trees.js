@@ -1,15 +1,15 @@
 // Arboles frutales. Todos salen de una receta: forma, hojas, fruta y flor. Etapas: 1 plantin,
 // 2 joven, 'bloom' adulto en flor (despues de cosechar) y 3 con fruta.
 import { ramps } from '../palette.js';
-import { noise } from '../pixelArt.js';
+import { noise, tone } from '../pixelArt.js';
 import { produce } from './produce.js';
 
 const { leaf, leafCool, leafWarm, leafBlue, bark, pink, cream, yellow, star, purple } = ramps;
 
 export const treeRecipes = {
   apple: { shape: 'round', leaf, fruit: 'apple', blossom: cream, spots: 8, seed: 4 },
-  orange: { shape: 'round', leaf: leafCool, fruit: 'orange', blossom: cream, spots: 8, seed: 9 },
-  lemon: { shape: 'tall', leaf: leafWarm, fruit: 'lemon', blossom: cream, spots: 7, seed: 13 },
+  orange: { shape: 'round', leaf, fruit: 'orange', blossom: cream, spots: 8, seed: 9 },
+  lemon: { shape: 'tall', leaf: leafCool, fruit: 'lemon', blossom: cream, spots: 7, seed: 13 },
   cherry: { shape: 'wide', leaf, bloomLeaf: ['#fff0f4', '#ffc4d6', '#f294b4', '#c25f8c'], fruit: 'cherry', blossom: pink, spots: 11, fruitSize: 2.6, seed: 17 },
   peach: { shape: 'wide', leaf: leafWarm, fruit: 'peach', blossom: pink, spots: 7, seed: 21 },
   avocado: { shape: 'tall', leaf: leafCool, fruit: 'avocado', blossom: yellow, spots: 6, seed: 26 },
@@ -33,7 +33,7 @@ function trunk(p, x, y, height, thick, ramp) {
     const t = j / height;
     const wide = w + (t < 0.18 ? Math.round((0.18 - t) * 26) : 0);
     const left = Math.round(x - wide / 2);
-    for (let i = 0; i < wide; i += 1) p.set(left + i, y - 1 - j, i < wide * 0.3 ? ramp[1] : i < wide * 0.72 ? ramp[2] : ramp[3]);
+    for (let i = 0; i < wide; i += 1) p.set(left + i, y - 1 - j, tone(ramp, 0.75 + (i / Math.max(1, wide - 1)) * 2.2 + t * 0.35, w > 4 ? 2 : 0));
   }
   p.set(x - 1, y - height * 0.45, ramp[3]).set(x, y - height * 0.45, ramp[3]).set(x, y - height * 0.62, ramp[1]);
 }
@@ -57,7 +57,7 @@ function palm(p, x, y, recipe, scale, state) {
   const w = Math.max(2, Math.round(5 * scale));
   for (let j = 0; j < h; j += 1) {
     const bend = lean * Math.sin((j / h) * 1.5);
-    for (let i = 0; i < w; i += 1) p.set(x - w / 2 + i + bend, y - 1 - j, j % 5 === 0 ? recipe.trunk[3] : i < w * 0.35 ? recipe.trunk[1] : recipe.trunk[2]);
+    for (let i = 0; i < w; i += 1) p.set(x - w / 2 + i + bend, y - 1 - j, j % 5 === 0 ? recipe.trunk[3] : tone(recipe.trunk, 0.8 + (i / Math.max(1, w - 1)) * 1.8 + (4 - (j % 5)) * 0.08, w > 3 ? 1 : 0));
   }
   const tx = x + lean;
   const ty = y - h;

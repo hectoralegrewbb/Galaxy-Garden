@@ -13,6 +13,7 @@ Granja espacial cozy en pixel art. Sos agricultor de la Cooperativa Galáctica: 
 ## Para probar
 - `?demo` arranca con una granja de muestra (no toca la partida guardada).
 - `?demo&clima=lluvia` (o `polvo`, `viento`, `nieve`, `estrellas`, `arcoiris`) arranca con ese clima. `&hora=0.8` elige el momento del día (0 amanecer, 0.3 día, 0.62 atardecer, 0.8 noche).
+- `?arte=plano` dibuja sin trama, con un color por pieza.
 - `docs/arte.html` muestra todo el arte en una hoja (`?zoom=3`).
 - `node --test tests/*.test.mjs` prueba las reglas.
 - `?debug` muestra los errores en pantalla.
