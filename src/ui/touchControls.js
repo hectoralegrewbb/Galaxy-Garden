@@ -9,8 +9,8 @@ export class TouchControls {
   constructor(scene, ctx) {
     this.scene = scene;
     this.ctx = ctx;
-    this.left = new PixelButton(scene, { width: 34, height: 30, icon: 'bigLeft' });
-    this.right = new PixelButton(scene, { width: 34, height: 30, icon: 'bigRight' });
+    this.left = new PixelButton(scene, { width: 38, height: 34, icon: 'bigLeft' });
+    this.right = new PixelButton(scene, { width: 38, height: 34, icon: 'bigRight' });
     // las flechas solo se dibujan: el pad de abajo recibe el dedo
     [this.left, this.right].forEach((b) => b.zone.disableInteractive());
     this.pad = scene.add.zone(0, 0, 10, 10).setOrigin(0).setInteractive().setDepth(31);
@@ -29,8 +29,8 @@ export class TouchControls {
     scene.input.on('pointerupoutside', letGo);
     scene.game.events.on('blur', () => this.stopSteer());
     this.jump = new PixelButton(scene, {
-      width: 24,
-      height: 22,
+      width: 28,
+      height: 27,
       icon: 'bigUp',
       fill: uiColors.yellow,
       dark: uiColors.yellowDark,
@@ -39,8 +39,8 @@ export class TouchControls {
       onUp: () => ctx.bus.emit('cmd:jumpRelease'),
     });
     this.action = new PixelButton(scene, {
-      width: 36,
-      height: 34,
+      width: 42,
+      height: 42,
       icon: 'bigHand',
       fill: uiColors.green,
       dark: uiColors.greenDark,
@@ -94,22 +94,17 @@ export class TouchControls {
     this.width = width;
     this.height = height;
     const bottom = height - 6;
-    this.left.setPosition(5, bottom - 30);
-    this.right.setPosition(41, bottom - 30);
+    this.left.setPosition(4, bottom - 34);
+    this.right.setPosition(44, bottom - 34);
     // el pad es mas grande que las flechas: hasta el borde y un poco arriba
-    this.pad.setPosition(0, bottom - 30 - 14).setSize(41 + 34 + 12, height - (bottom - 30 - 14));
+    this.pad.setPosition(0, bottom - 34 - 14).setSize(44 + 38 + 12, height - (bottom - 34 - 14));
     this.pad.input.hitArea.setSize(this.pad.width, this.pad.height);
-    this.action.setPosition(width - 6 - 36, bottom - 34 - 10);
-    this.jump.setPosition(width - 6 - 36 - 28, bottom - 22 - 4);
-    this.label.setPosition(width - 5, bottom - 34 - 10 - 12);
+    this.action.setPosition(width - 5 - 42, bottom - 42 - 6);
+    this.jump.setPosition(width - 5 - 42 - 31, bottom - 27 - 1);
+    this.label.setPosition(width - 6, bottom - 42 - 6 - 14);
     this.left.setVisible(this.touchMode);
     this.right.setVisible(this.touchMode);
     this.jump.setVisible(this.touchMode);
-  }
-
-  // Altura que ocupan los controles abajo (para acomodar el menu de semillas)
-  reservedBottom() {
-    return 8;
   }
 
   update(frame, modeIsGalaxy) {
@@ -134,7 +129,10 @@ export class TouchControls {
       this.action.setEnabled(usable);
       this.label.setText(actionLabels[action.kind] || '');
       if (usable) {
-        this.scene.tweens.add({ targets: this.action.container, scale: { from: 1.08, to: 1 }, duration: 180 });
+        const y = this.height - 6 - 48;
+        this.scene.tweens.killTweensOf(this.action.container);
+        this.action.container.setY(y - 3);
+        this.scene.tweens.add({ targets: this.action.container, y, duration: 160, ease: 'Back.Out' });
       }
     }
   }

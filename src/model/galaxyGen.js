@@ -2,7 +2,7 @@
 // Misma semilla, misma galaxia (asi una partida guardada vuelve igual); semilla nueva, planetas nuevos.
 // Sin Phaser: se puede probar con node.
 import { planets, planetOrder } from '../config/planets.js';
-import { planetWeather } from '../config/weather.js';
+import { planetWeather, withExtras } from '../config/weather.js';
 import { makeRng } from './planetLayout.js';
 
 const randomCount = 4;
@@ -30,8 +30,8 @@ const legacyPlanets = {
   bruma: { id: 'bruma', name: 'Bruma', radius: 196, bedSize: 5, dryness: 0.85, seed: 51, dryTop: soilPalettes[1] },
 };
 const legacyWeather = {
-  duna: { clearTime: [60, 100], forecast: 15, odds: { rain: 0.3, dust: 0.7 }, duration: { rain: [18, 26], dust: [24, 34] } },
-  bruma: { clearTime: [55, 95], forecast: 15, odds: { rain: 0.75, dust: 0.25 }, duration: { rain: [26, 36], dust: [18, 24] } },
+  duna: { clearTime: [60, 100], forecast: 15, odds: withExtras({ rain: 0.3, dust: 0.7 }, 0), duration: { rain: [18, 26], dust: [24, 34] } },
+  bruma: { clearTime: [55, 95], forecast: 15, odds: withExtras({ rain: 0.75, dust: 0.25 }, 0.6), duration: { rain: [26, 36], dust: [18, 24] } },
 };
 
 // Lo que el resto del juego lee para dibujar la vista galaxia
@@ -91,7 +91,10 @@ export function generatePlanets(seed) {
         duration: { rain: [18 + Math.round(rainy * 8), 28 + Math.round(rainy * 8)], dust: [18 + Math.round((1 - rainy) * 8), 26 + Math.round((1 - rainy) * 8)] },
       },
     });
-    list[i].weather.odds.dust = Math.round((1 - list[i].weather.odds.rain) * 100) / 100;
+    // el frio sale de la semilla del planeta: no mueve el azar de las galaxias que ya existen
+    const { odds } = list[i].weather;
+    odds.dust = Math.round((1 - odds.rain) * 100) / 100;
+    list[i].weather.odds = withExtras(odds, (list[i].planet.seed % 97) / 97);
   }
   return list;
 }

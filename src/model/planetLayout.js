@@ -1,6 +1,6 @@
 // Distribucion fija de un planeta: parcelas, decoracion y estructuras. Puro calculo, sin Phaser.
 import { plotSpacing, treeSpacing } from '../config/constants.js';
-import { baseHalfWidth, bedGap } from '../config/planets.js';
+import { baseHalfWidth, bedGap, mailboxAt } from '../config/planets.js';
 
 export const tau = Math.PI * 2;
 
@@ -96,9 +96,15 @@ export function buildLayout(planet) {
 
   const structures = [
     { kind: 'ship', angle: 0 },
-    { kind: 'waterTank', angle: wrapAngle(-31 / radius) },
-    { kind: 'sellCrate', angle: 30 / radius },
+    { kind: 'waterTank', angle: wrapAngle(-32 / radius) },
+    { kind: 'sellCrate', angle: 31 / radius },
+    { kind: 'mailbox', angle: mailboxAt / radius },
   ];
+
+  // Vecinos inmediatos dentro del mismo cantero (para las plantas amigas)
+  plots.forEach((plot) => {
+    plot.beside = plot.slot === 'bed' ? plots.filter((o) => o.slot === 'bed' && o.bed === plot.bed && Math.abs(o.index - plot.index) === 1).map((o) => o.index) : [];
+  });
 
   return { radius, circumference, plots, bedPlotCount, gapTreeCount, decor, structures, baseArc: baseHalfWidth / radius };
 }
@@ -131,6 +137,10 @@ export function nearestPlot(layout, angle, maxDistance) {
     }
   }
   return best;
+}
+
+export function isAtMailbox(layout, angle) {
+  return Math.abs(angleDelta(mailboxAt / layout.radius, angle)) <= 9 / layout.radius;
 }
 
 export function isAtBase(layout, angle) {

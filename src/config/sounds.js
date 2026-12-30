@@ -25,6 +25,13 @@ export const sounds = {
   forecast: [{ wave: 'sine', chord: [0, 2], octave: 5, step: 0.16, duration: 0.36, volume: 0.2 }],
   rainStart: [{ noise: 'white', filter: 1800, duration: 1.2, attack: 0.5, volume: 0.17 }, { wave: 'sine', chord: [3, 2, 1, 0], octave: 6, step: 0.13, duration: 0.24, volume: 0.13 }],
   dustStart: [{ noise: 'brown', filter: 420, filterTo: 900, duration: 1.7, attack: 0.7, volume: 0.72 }],
+  windStart: [{ noise: 'white', band: 'bandpass', filter: 500, filterTo: 1500, duration: 1.5, attack: 0.6, volume: 0.14 }, { wave: 'sine', chord: [0, 2, 4], octave: 5, step: 0.14, duration: 0.3, volume: 0.1 }],
+  snowStart: [{ wave: 'sine', chord: [5, 4, 3, 2, 1], octave: 6, step: 0.16, duration: 0.5, volume: 0.1 }],
+  starsStart: [{ wave: 'sine', chord: [0, 2, 4, 5, 3], octave: 6, step: 0.09, duration: 0.5, volume: 0.13, vibrato: 14 }, { wave: 'triangle', from: 1200, to: 400, duration: 0.7, volume: 0.07 }],
+  rainbow: [{ wave: 'triangle', chord: [0, 1, 2, 3, 4, 5], octave: 5, step: 0.1, duration: 0.4, volume: 0.18 }],
+  star: [{ wave: 'sine', chord: [2, 4, 5], octave: 6, step: 0.06, duration: 0.35, volume: 0.17 }, { wave: 'p25', chord: [5], octave: 5, duration: 0.2, delay: 0.2, volume: 0.07 }],
+  golden: [{ wave: 'triangle', chord: [0, 2, 4, 5, 4, 5], octave: 5, step: 0.075, duration: 0.3, volume: 0.24 }, { wave: 'sine', chord: [5], octave: 6, duration: 0.9, delay: 0.42, volume: 0.12, vibrato: 12 }],
+  mail: [{ wave: 'triangle', chord: [1, 3], octave: 5, step: 0.12, duration: 0.24, volume: 0.24 }, { noise: 'white', band: 'bandpass', filter: 2400, duration: 0.08, volume: 0.06 }],
   launch: [
     { noise: 'brown', filter: 300, filterTo: 1700, duration: 1.7, attack: 0.25, hold: 0.6, volume: 0.617 },
     { wave: 'triangle', from: 62, to: 392, duration: 1.7, attack: 0.2, hold: 0.7, volume: 0.156 },

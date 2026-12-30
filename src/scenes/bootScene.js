@@ -9,10 +9,11 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    buildTextures(this);
+    const bank = buildTextures(this);
     const sfx = new Sfx();
     this.registry.set('ctx', {
       state: null,
+      bank,
       sfx,
       music: new Music(sfx),
       bus: new Phaser.Events.EventEmitter(),

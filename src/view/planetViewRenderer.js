@@ -1,135 +1,131 @@
-// Vista de planeta completo: el planeta redibujado chico, con iconos simples y el granjero parado arriba.
-import { crops } from '../config/crops.js';
+// Vista de planeta completo: el planeta redibujado chico, con minis de cada planta, los robots en
+// orbita, el clima alrededor y el granjero parado arriba. Misma grilla de pixeles que la superficie.
 import { planets } from '../config/planets.js';
-import { paintPlanet } from '../art/planetPainter.js';
-import { polarToLocal } from '../model/planetLayout.js';
+import { PlanetRim, paintSmallPlanet } from '../art/planetPainter.js';
+import { miniKey } from '../art/minis.js';
+import { angleDelta, polarToLocal } from '../model/planetLayout.js';
 import { lifeSampler, lifeSignature } from './lifeField.js';
-import { colorKey } from '../art/textureFactory.js';
+
+const weatherDots = { rain: 0x6cb6f0, snow: 0xffffff, stars: 0xffe98a };
 
 export class PlanetViewRenderer {
-  constructor(scene, planetId, layout, options = {}) {
+  constructor(scene, bank, planetId, layout, options = {}) {
     this.scene = scene;
+    this.bank = bank;
     this.planetId = planetId;
     this.layout = layout;
     this.radius = 60;
     this.showFarmer = options.showFarmer ?? true;
     this.container = scene.add.container(0, 0).setDepth(options.depth ?? 10);
     this.planetKey = 'planetMini_' + planetId + (options.keySuffix || '');
-    this.planetImage = scene.add.image(0, 0, '__DEFAULT');
-    this.container.add(this.planetImage);
-    this.ship = scene.add.image(0, 0, 'miniShip').setOrigin(0.5, 1);
-    this.tank = scene.add.image(0, 0, 'miniTank').setOrigin(0.5, 1);
-    this.cropIcons = layout.plots.map(() => scene.add.image(0, 0, 'miniSprout').setOrigin(0.5, 1).setVisible(false));
-    this.botIcons = [];
-    this.farmer = scene.add.image(0, 0, 'farmerIdle0').setOrigin(0.5, 1).setVisible(this.showFarmer);
-    this.container.add([this.ship, this.tank, ...this.cropIcons, this.farmer]);
-    this.clouds = Array.from({ length: 7 }, (_, i) => {
-      const image = scene.add.image(0, 0, 'miniCloudRain').setVisible(false);
-      const drop = scene.add.image(0, 0, colorKey(scene, 0x6cb6f0)).setVisible(false);
-      this.container.add([image, drop]);
-      return { image, drop, angle: (i / 7) * Math.PI * 2, lift: 11 + (i % 3) * 3 };
-    });
+    const image = () => {
+      const made = scene.add.image(0, 0, '__DEFAULT');
+      this.container.add(made);
+      return made;
+    };
+    this.make = image;
+    this.halo = scene.add.graphics();
+    this.container.add(this.halo);
+    this.planetImage = image();
+    this.trees = layout.plots.filter((plot) => plot.slot === 'tree').map((plot) => ({ plot, image: image() }));
+    this.ship = image();
+    this.tank = image();
+    this.mail = image();
+    this.beds = layout.plots.filter((plot) => plot.slot !== 'tree').map((plot) => ({ plot, image: image() }));
+    this.farmer = image().setVisible(this.showFarmer);
+    this.bots = [];
+    this.clouds = Array.from({ length: 7 }, (_, i) => ({ image: image(), angle: (i / 7) * Math.PI * 2, lift: 18 + (i % 3) * 5 }));
+    this.dots = scene.add.graphics();
+    this.container.add(this.dots);
     this.signature = '';
     this.cooldown = 0;
     this.time = 0;
-  }
-
-  // Nubes que rodean el planeta: aparecen de a poco con el aviso y giran durante el evento
-  updateClouds(weather, dt) {
-    const show = weather && (weather.kind !== 'clear' || weather.approach > 0);
-    const kind = weather ? (weather.kind === 'clear' ? weather.next : weather.kind) : 'rain';
-    const alpha = weather ? (weather.kind === 'clear' ? weather.approach : 1) : 0;
-    const speed = kind === 'dust' ? 0.5 : 0.18;
-    this.clouds.forEach((c, i) => {
-      c.image.setVisible(Boolean(show));
-      c.drop.setVisible(Boolean(show) && weather.kind === 'rain');
-      if (!show) return;
-      c.angle += speed * dt * (i % 2 ? 1 : 1.3);
-      this.put(c.image, c.angle, c.lift + (1 - alpha) * 10);
-      c.image.setTexture(kind === 'dust' ? 'miniCloudDust' : 'miniCloudRain').setAlpha(Math.max(0.15, alpha));
-      if (weather.kind === 'rain') {
-        const fall = ((this.time * 1.6 + i * 0.37) % 1) * (c.lift - 2);
-        this.put(c.drop, c.angle, c.lift - 3 - fall);
-      }
-    });
+    this.cam = 0;
   }
 
   resize(width, height, radius) {
-    this.radius = Math.max(24, Math.round(radius));
+    const next = Math.max(24, Math.round(radius));
+    if (next !== this.radius || !this.rim) {
+      this.radius = next;
+      this.rim = new PlanetRim(next, Math.max(0.2, Math.min(0.5, next / 160)));
+      this.signature = '';
+    }
     this.container.setPosition(Math.round(width / 2), Math.round(height / 2 + 6));
-    this.signature = '';
-    this.placeStatic();
   }
 
-  placeStatic() {
-    this.put(this.ship, 0, -1);
-    this.put(this.tank, this.layout.structures[1].angle * 1.6, -1);
+  put(image, key, angle, lift) {
+    const rel = angleDelta(this.cam, angle);
+    const p = polarToLocal(rel, this.radius + lift);
+    this.bank.apply(image, key, { angle: rel });
+    return image.setVisible(true).setPosition(Math.round(p.x), Math.round(p.y));
   }
 
-  put(image, angle, offset) {
-    const p = polarToLocal(angle, this.radius + offset);
-    image.setPosition(p.x, p.y).setRotation(angle);
-  }
-
-  repaint(plots, planetLife) {
-    const sampler = lifeSampler(this.layout, plots, planetLife);
-    const canvas = paintPlanet(this.radius, sampler, {
-      dryTop: planets[this.planetId].dryTop,
-      planetLife,
-      seed: planets[this.planetId].seed,
-      band: 3,
-      atmosphere: Math.min(1, planetLife * 1.6),
-      atmosphereThickness: 7,
-      buckets: Math.max(48, Math.round(this.radius * 2)),
-    });
+  repaint(plots, planetLife, snow) {
+    const canvas = paintSmallPlanet(this.radius, lifeSampler(this.layout, plots, planetLife), { dryTop: planets[this.planetId].dryTop, planetLife, seed: planets[this.planetId].seed, rim: this.rim, snow });
     if (this.scene.textures.exists(this.planetKey)) this.scene.textures.remove(this.planetKey);
     this.scene.textures.addCanvas(this.planetKey, canvas);
     this.planetImage.setTexture(this.planetKey).setOrigin(0.5);
+    const g = this.halo.clear();
+    if (planetLife > 0.05) [[13, 0.1], [9, 0.14], [5, 0.2]].forEach(([r, a]) => g.fillStyle(0xb8e4ff, a * Math.min(1, planetLife * 1.6)).fillCircle(0, 0, this.radius + r));
   }
 
-  // view: { dt, camAngle, plots, planetLife, farmer, bots, showTreeSpots }
+  // view: { dt, camAngle, plots, planetLife, farmer, bots, showTreeSpots, weather, mail }
   update(view) {
     this.time += view.dt;
     this.cooldown -= view.dt;
-    const sig = lifeSignature(view.plots, view.planetLife) + this.radius;
+    this.cam = Math.round(view.camAngle * this.radius) / this.radius;
+    const snow = view.weather && view.weather.kind === 'snow' ? Math.round(view.weather.intensity * 3) / 3 : 0;
+    const sig = lifeSignature(view.plots, view.planetLife) + this.radius + ':' + snow;
     if (sig !== this.signature && this.cooldown <= 0) {
       this.signature = sig;
       this.cooldown = 0.5;
-      this.repaint(view.plots, view.planetLife);
+      this.repaint(view.plots, view.planetLife, snow);
     }
-    this.container.setRotation(-view.camAngle);
-    this.layout.plots.forEach((plot, i) => {
-      const state = view.plots[i];
-      const icon = this.cropIcons[i];
-      if (!state.crop) {
-        if (plot.slot === 'tree' && (!plot.hidden || view.showTreeSpots)) this.put(icon.setVisible(true).setTexture('miniTreeSpot'), plot.angle, -1);
-        else icon.setVisible(false);
-        return;
-      }
-      icon.setVisible(true).setTexture(state.wilted ? 'miniWilt' : crops[state.crop].mini[state.stage]);
-      this.put(icon, plot.angle, -1);
-    });
+    this.planetImage.setRotation(-this.cam);
+    this.put(this.ship, 'miniShip', 0, 0);
+    this.put(this.tank, 'miniTank', -13 / this.radius, 0);
+    this.put(this.mail, 'miniMail', 14 / this.radius, 0);
+    for (const { plot, image } of [...this.trees, ...this.beds]) {
+      const state = view.plots[plot.index];
+      if (state.crop) this.put(image, state.wilted ? 'miniWilt' : miniKey(state.crop, state.stage), plot.angle, 0);
+      else if (plot.slot === 'tree' && (!plot.hidden || view.showTreeSpots)) this.put(image, 'miniTreeSpot', plot.angle, 0);
+      else image.setVisible(false);
+    }
     if (view.farmer && this.showFarmer) {
-      const f = view.farmer;
-      this.farmer.setTexture(f.frameKey()).setFlipX(f.facing < 0);
-      this.put(this.farmer, f.angle, -1 + f.height * 0.5);
+      const walking = view.farmer.moving && Math.floor(this.time * 8) % 2 ? 1 : 0;
+      this.put(this.farmer, 'miniFarmer', view.farmer.angle, (view.farmer.height || 0) * 0.5 + walking);
     }
-    this.updateClouds(view.weather, view.dt);
+    this.updateSky(view.weather, view.dt);
     const bots = view.bots || [];
-    while (this.botIcons.length < bots.length) {
-      const icon = this.scene.add.image(0, 0, 'miniBot');
-      this.container.add(icon);
-      this.botIcons.push(icon);
-    }
-    this.botIcons.forEach((icon, i) => icon.setVisible(i < bots.length));
-    bots.forEach((bot, i) => this.put(this.botIcons[i].setTexture(bot.def.mini), bot.angle, 9 + bot.bob() * 0.5));
+    while (this.bots.length < bots.length) this.bots.push(this.make());
+    this.bots.forEach((image, i) => (i < bots.length ? this.put(image, 'miniBot_' + bots[i].type, bots[i].angle, 16 + (i % 2) * 5 + bots[i].bob() * 0.5) : image.setVisible(false)));
   }
 
-  screenToAngle(sx, sy, camAngle) {
-    const dx = sx - this.container.x;
-    const dy = sy - this.container.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > this.radius + 36) return null;
+  // Nubes que rodean el planeta: aparecen con el aviso y giran durante el evento
+  updateSky(weather, dt) {
+    const g = this.dots.clear();
+    const show = weather && (weather.kind !== 'clear' || weather.approach > 0);
+    const kind = weather ? (weather.kind === 'clear' ? weather.next : weather.kind) : 'rain';
+    const alpha = weather ? (weather.kind === 'clear' ? weather.approach : 1) : 0;
+    const speed = kind === 'dust' || kind === 'wind' ? 0.5 : 0.18;
+    this.clouds.forEach((c, i) => {
+      if (!show) return c.image.setVisible(false);
+      c.angle += speed * dt * (i % 2 ? 1 : 1.3);
+      this.put(c.image, 'miniCloud_' + kind, c.angle, c.lift + (1 - alpha) * 12).setAlpha(Math.max(0.2, Math.round(alpha * 4) / 4));
+      if (!weatherDots[kind] || weather.kind === 'clear') return undefined;
+      for (let n = 0; n < 3; n += 1) {
+        const fall = ((this.time * (kind === 'snow' ? 0.6 : 1.6) + i * 0.37 + n * 0.33) % 1) * (c.lift - 2);
+        const p = polarToLocal(angleDelta(this.cam, c.angle) + (n - 1) * 0.05, this.radius + c.lift - 3 - fall);
+        g.fillStyle(weatherDots[kind], 1).fillRect(Math.round(p.x), Math.round(p.y), 1, kind === 'rain' ? 2 : 1);
+      }
+      return undefined;
+    });
+  }
+
+  screenToAngle(x, y, camAngle) {
+    const dx = x - this.container.x;
+    const dy = y - this.container.y;
+    if (Math.hypot(dx, dy) > this.radius + 40) return null;
     return Math.atan2(dx, -dy) + camAngle;
   }
 

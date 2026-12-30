@@ -8,7 +8,7 @@ import { drawPanel, makeText, PixelButton, uiColors } from '../ui/pixelUi.js';
 import { haptics } from '../systems/haptics.js';
 
 const isDemo = () => /[?&]demo/.test(window.location.search);
-const slotH = 36;
+const slotH = 42;
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -20,17 +20,14 @@ export class TitleScene extends Phaser.Scene {
     this.starting = false; // la escena se reusa al volver desde el juego
     this.preview = createDemoState();
     this.starfield = new Starfield(this, 110);
-    this.planet = new PlanetViewRenderer(this, 'brote', getLayout('brote'), { keySuffix: '_title', showFarmer: true });
+    this.planet = new PlanetViewRenderer(this, this.ctx.bank, 'brote', getLayout('brote'), { keySuffix: '_title', showFarmer: true });
     this.angle = 0;
-    this.farmerStub = { angle: 0, height: 0, facing: 1, frameKey: () => (Math.floor(this.time.now / 400) % 2 ? 'farmerIdle0' : 'farmerIdle1') };
-    this.titleA = makeText(this, 0, 0, 'GALAXY', { size: 24, color: palette.y }).setOrigin(0.5).setDepth(20);
-    this.titleB = makeText(this, 0, 0, 'GARDEN', { size: 24, color: palette.g }).setOrigin(0.5).setDepth(20);
-    this.titleA.setShadow(2, 2, palette.k, 0, false, true);
-    this.titleB.setShadow(2, 2, palette.k, 0, false, true);
+    this.farmerStub = { angle: 0, height: 0, moving: true };
+    this.logo = this.add.image(0, 0, 'logo').setDepth(20);
     this.subtitle = makeText(this, 0, 0, 'granja espacial', { color: palette.u }).setOrigin(0.5).setDepth(20);
     this.playBtn = new PixelButton(this, {
       width: 124,
-      height: 22,
+      height: 28,
       text: 'Jugar',
       fill: uiColors.green,
       dark: uiColors.greenDark,
@@ -41,7 +38,6 @@ export class TitleScene extends Phaser.Scene {
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout();
-    this.tweens.add({ targets: [this.titleA, this.titleB], y: '-=2', duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.input.keyboard.on('keydown', (event) => this.onKey(event.code));
     this.ctx.music.playTitle();
     // el navegador recien deja sonar con el primer toque o tecla
@@ -60,17 +56,15 @@ export class TitleScene extends Phaser.Scene {
       this.planet.resize(width, height, radius);
       this.planet.container.setPosition(Math.round(width * 0.7), Math.round(height * 0.55));
       const cx = Math.round(width * 0.3);
-      this.titleA.setPosition(cx, 46);
-      this.titleB.setPosition(cx, 74);
-      this.subtitle.setPosition(cx, 96);
-      this.playBtn.setPosition(cx - 62, 124);
+      this.logo.setPosition(cx, Math.round(height * 0.32));
+      this.subtitle.setPosition(cx, Math.round(height * 0.32) + 38);
+      this.playBtn.setPosition(cx - 62, Math.round(height * 0.32) + 58);
     } else {
       const radius = Math.min(width * 0.32, height * 0.2);
       this.planet.resize(width, height, radius);
       this.planet.container.setPosition(Math.round(width / 2), Math.round(height * 0.5));
-      this.titleA.setPosition(width / 2, Math.round(height * 0.12));
-      this.titleB.setPosition(width / 2, Math.round(height * 0.12) + 28);
-      this.subtitle.setPosition(width / 2, Math.round(height * 0.12) + 50);
+      this.logo.setPosition(Math.round(width / 2), Math.round(height * 0.15));
+      this.subtitle.setPosition(Math.round(width / 2), Math.round(height * 0.15) + 38);
       this.playBtn.setPosition(Math.round(width / 2) - 62, Math.round(height * 0.78));
     }
     if (this.slotsBox.visible) this.buildSlots();
@@ -107,8 +101,8 @@ export class TitleScene extends Phaser.Scene {
     drawPanel(g, px, py, panelW, panelH, uiColors.panel, { light: uiColors.panelLight });
     const blocker = this.add.zone(px, py, panelW, panelH).setOrigin(0).setInteractive();
     box.add([dim, blocker, g, makeText(this, px + 8, py + 7, 'PARTIDAS', { color: palette.y })]);
-    const close = new PixelButton(this, { width: 18, height: 16, icon: 'icon_close', fill: uiColors.red, dark: 0xa83440, onPress: () => this.closeSlots() });
-    close.setPosition(px + panelW - 22, py + 3);
+    const close = new PixelButton(this, { width: 22, height: 20, icon: 'icon_close', fill: uiColors.red, dark: 0xa83440, onPress: () => this.closeSlots() });
+    close.setPosition(px + panelW - 25, py + 2);
     box.add(close.container);
     this.slotButtons = [];
     listSlots().forEach((info, i) => {
@@ -123,31 +117,31 @@ export class TitleScene extends Phaser.Scene {
       const line = info ? info.planet + ' ' + info.life + '% $' + info.money : 'Vacía';
       const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
       const line2 = info ? plural(info.planets, 'planeta', 'planetas') + ', ' + plural(info.achievements, 'logro', 'logros') : 'Galaxia nueva al azar';
-      box.add(makeText(this, x + 6, y + 14, line, { color: info ? palette.l : palette.s }));
-      box.add(makeText(this, x + 6, y + 24, line2, { color: palette.s }));
+      box.add(makeText(this, x + 6, y + 15, line, { color: info ? palette.l : palette.s }));
+      box.add(makeText(this, x + 6, y + 27, line2, { color: palette.s }));
       const play = new PixelButton(this, {
-        width: 50,
-        height: 16,
+        width: 52,
+        height: 20,
         text: info ? 'Jugar' : 'Nueva',
         fill: uiColors.green,
         dark: uiColors.greenDark,
         onPress: () => this.start(slot, !info),
       });
-      play.setPosition(x + w - 54, y + 3);
+      play.setPosition(x + w - 55, y + 2);
       box.add(play.container);
       const buttons = { play, info, slot };
       if (info) {
         const asking = this.confirmDelete === slot;
         const del = new PixelButton(this, {
-          width: asking ? 70 : 18,
-          height: 14,
+          width: asking ? 60 : 24,
+          height: 18,
           text: asking ? '¿Borrar?' : undefined,
           icon: asking ? undefined : 'icon_close',
           fill: uiColors.red,
           dark: 0xa83440,
           onPress: () => this.askDelete(slot),
         });
-        del.setPosition(x + w - (asking ? 74 : 22), y + 20);
+        del.setPosition(x + w - (asking ? 63 : 27), y + 23);
         box.add(del.container);
         buttons.del = del;
       }
@@ -202,14 +196,15 @@ export class TitleScene extends Phaser.Scene {
     const saved = fresh || isDemo() ? null : loadState(slot);
     if (isDemo()) {
       ctx.state = createDemoState();
-      // ?clima=lluvia o ?clima=polvo arranca la demo con ese clima en curso (para probar)
-      const forced = (window.location.search.match(/clima=(lluvia|polvo)/) || [])[1];
-      if (forced) {
-        const weather = ctx.state.planets.brote.weather;
-        weather.kind = forced === 'lluvia' ? 'rain' : 'dust';
-        weather.duration = 40;
-        weather.timeLeft = 40;
-      }
+      // ?clima=lluvia, polvo, viento, nieve, estrellas o arcoiris arranca la demo con eso en curso
+      const forced = (window.location.search.match(/clima=(\w+)/) || [])[1];
+      const kinds = { lluvia: 'rain', polvo: 'dust', viento: 'wind', nieve: 'snow', estrellas: 'stars' };
+      const { weather } = ctx.state.planets.brote;
+      if (kinds[forced]) Object.assign(weather, { kind: kinds[forced], duration: 90, timeLeft: 85 });
+      if (forced === 'arcoiris') Object.assign(weather, { rainbow: 27, timeLeft: 60, warned: false });
+      // ?hora=0 a 1: amanecer 0, dia 0.3, atardecer 0.62, noche 0.8
+      const hour = Number((window.location.search.match(/hora=([\d.]+)/) || [])[1]);
+      if (hour >= 0) ctx.state.clock = hour % 1;
     } else if (saved) {
       ctx.state = saved;
       ctx.offlineSeconds = simulateOffline(ctx.state, (Date.now() - (ctx.state.savedAt || Date.now())) / 1000);

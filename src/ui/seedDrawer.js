@@ -1,13 +1,11 @@
-// Menu de semillas plegable (segun el boceto): en vertical sale del borde derecho,
-// en horizontal sube desde abajo al centro. Cerrado queda una pestañita con flecha.
-// Muestra solo las semillas desbloqueadas: crece a medida que el planeta revive.
-import { crops, seedOrder } from '../config/crops.js';
+// Bolsa de semillas: muestra solo las que tenes. En vertical sale del borde derecho; apaisado, desde
+// abajo al centro. Cerrada queda una pestaña con la semilla elegida y cuantas quedan.
+import { seedOrder } from '../config/crops.js';
 import { palette } from '../art/palette.js';
-import { isCropUnlocked } from '../model/gameState.js';
 import { drawPanel, makeText, uiColors } from './pixelUi.js';
 
-const slotW = 32;
-const slotH = 18;
+const cell = 25;
+const pad = 3;
 const storageKey = 'galaxyGarden.drawer';
 
 export class SeedDrawer {
@@ -18,31 +16,32 @@ export class SeedDrawer {
     this.container = scene.add.container(0, 0).setDepth(40);
     this.panel = scene.add.container(0, 0);
     this.panelGraphics = scene.add.graphics();
-    this.panel.add(this.panelGraphics);
+    this.empty = makeText(scene, 6, 6, 'Sin semillas:\ncomprá en la nave', { color: palette.s });
+    this.panel.add([this.panelGraphics, this.empty]);
     this.slots = seedOrder.map((id) => {
-      const g = scene.add.graphics();
-      const icon = scene.add.image(0, 0, 'icon_' + crops[id].icon);
-      const count = makeText(scene, 0, 0, '', { size: 8, color: palette.w });
-      const zone = scene.add.zone(0, 0, slotW, slotH).setOrigin(0).setInteractive();
-      zone.on('pointerdown', () => this.choose(id));
-      this.panel.add([g, icon, count, zone]);
-      return { id, g, icon, count, zone };
+      const icon = scene.add.image(0, 0, 'icon_' + id);
+      const count = makeText(scene, 0, 0, '').setOrigin(1, 0);
+      const zone = scene.add.zone(0, 0, cell, cell).setOrigin(0).setInteractive();
+      zone.on('pointerdown', () => ctx.bus.emit('cmd:selectCrop', id));
+      this.panel.add([icon, count, zone]);
+      return { id, icon, count, zone };
     });
     this.tab = scene.add.container(0, 0);
     this.tabGraphics = scene.add.graphics();
     this.tabArrow = scene.add.image(0, 0, 'icon_arrowLeft');
     this.tabIcon = scene.add.image(0, 0, 'icon_radish');
+    this.tabCount = makeText(scene, 0, 0, '').setOrigin(0.5, 0);
     this.tabZone = scene.add.zone(0, 0, 10, 10).setOrigin(0).setInteractive();
     this.tabZone.on('pointerdown', () => this.toggle());
-    this.tab.add([this.tabGraphics, this.tabArrow, this.tabIcon, this.tabZone]);
+    this.tab.add([this.tabGraphics, this.tabArrow, this.tabIcon, this.tabCount, this.tabZone]);
     this.container.add([this.panel, this.tab]);
   }
 
   readOpen() {
     try {
-      return localStorage.getItem(storageKey) === 'open';
+      return localStorage.getItem(storageKey) !== 'closed';
     } catch (error) {
-      return false;
+      return true;
     }
   }
 
@@ -57,81 +56,60 @@ export class SeedDrawer {
     this.place(true);
   }
 
-  choose(id) {
-    const state = this.ctx.state;
-    if (!isCropUnlocked(state, id)) {
-      this.ctx.sfx.play('denied');
-      this.ctx.bus.emit('toast', crops[id].name + ': se desbloquea con más vida en el planeta');
-      return;
-    }
-    this.ctx.bus.emit('cmd:selectCrop', id);
-    if ((state.seeds[id] || 0) === 0) this.ctx.bus.emit('toast', 'No tenés semillas de ' + crops[id].name + ': comprá en la nave');
+  owned() {
+    return this.slots.filter((slot) => (this.ctx.state.seeds[slot.id] || 0) > 0);
   }
 
-  // vertical: borde derecho (celular parado). horizontal: abajo al centro (PC o apaisado)
-  layout(width, height, bottomReserved) {
+  layout(width, height) {
     this.width = width;
     this.height = height;
-    this.bottomReserved = bottomReserved;
     this.vertical = height > width;
-    const state = this.ctx.state;
-    const shown = this.slots.filter((slot) => isCropUnlocked(state, slot.id));
+    const shown = this.owned();
     this.shownKey = shown.map((slot) => slot.id).join(',');
-    this.slots.forEach((slot) => [slot.g, slot.icon, slot.count, slot.zone].forEach((o) => o.setVisible(shown.includes(slot))));
-    const n = shown.length;
-    const pad = 3;
-    this.panelW = this.vertical ? slotW + pad * 2 : n * slotW + pad * 2;
-    this.panelH = this.vertical ? n * slotH + pad * 2 : slotH + pad * 2;
-    this.tabW = this.vertical ? 14 : 26;
-    this.tabH = this.vertical ? 26 : 14;
-    this.anchorY = this.vertical ? Math.round(height * 0.5 - this.panelH / 2) : height - this.panelH - bottomReserved;
-    this.panelGraphics.clear();
-    drawPanel(this.panelGraphics, 0, 0, this.panelW, this.panelH, uiColors.panel, { light: uiColors.panelLight });
+    this.slots.forEach((slot) => [slot.icon, slot.count, slot.zone].forEach((o) => o.setVisible(shown.includes(slot))));
+    this.empty.setVisible(!shown.length);
+    // en vertical entran entre los avisos y los botones; despues abre otra columna
+    const perLine = this.vertical ? Math.max(4, Math.floor((height - 215) / cell)) : Math.max(5, Math.floor((width - 210) / cell));
+    const lines = Math.max(1, Math.ceil(shown.length / perLine));
+    const longest = Math.min(perLine, Math.max(1, shown.length));
+    this.panelW = shown.length ? (this.vertical ? lines : longest) * cell + pad * 2 : this.empty.width + 12;
+    this.panelH = shown.length ? (this.vertical ? longest : lines) * cell + pad * 2 : this.empty.height + 11;
     shown.forEach((slot, i) => {
-      const sx = this.vertical ? pad : pad + i * slotW;
-      const sy = this.vertical ? pad + i * slotH : pad;
-      slot.x = sx;
-      slot.y = sy;
-      slot.icon.setPosition(sx + 8, sy + slotH / 2);
-      slot.count.setPosition(sx + 15, sy + 5);
-      slot.zone.setPosition(sx, sy);
+      const along = (i % perLine) * cell;
+      const across = Math.floor(i / perLine) * cell;
+      slot.x = pad + (this.vertical ? across : along);
+      slot.y = pad + (this.vertical ? along : across);
+      slot.icon.setPosition(slot.x + 11, slot.y + 11);
+      slot.count.setPosition(slot.x + cell - 2, slot.y + 13);
+      slot.zone.setPosition(slot.x, slot.y);
     });
+    this.tabW = this.vertical ? 22 : 40;
+    this.tabH = this.vertical ? 42 : 22;
     this.tabGraphics.clear();
     drawPanel(this.tabGraphics, 0, 0, this.tabW, this.tabH, uiColors.panelLight, { light: 0x5a50a0 });
     this.tabZone.setSize(this.tabW + 8, this.tabH + 8).setPosition(-4, -4);
-    if (this.tabZone.input) this.tabZone.input.hitArea.setTo(0, 0, this.tabW + 8, this.tabH + 8);
+    this.tabZone.input.hitArea.setTo(0, 0, this.tabW + 8, this.tabH + 8);
     this.place(false);
     this.refresh();
   }
 
   place(animate) {
-    const w = this.width;
-    const h = this.height;
-    let panelX;
-    let panelY;
-    let tabX;
-    let tabY;
+    const { width: w, height: h } = this;
+    let targets;
     if (this.vertical) {
-      panelY = this.anchorY;
-      panelX = this.open ? w - this.panelW - 2 : w + 4;
-      tabX = (this.open ? panelX : w) - this.tabW + 1;
-      tabY = Math.round(h * 0.5 - this.tabH / 2);
-      this.tabArrow.setTexture(this.open ? 'icon_arrowRight' : 'icon_arrowLeft');
-      this.tabArrow.setPosition(5, 7);
-      this.tabIcon.setPosition(7, 18);
+      const middle = Math.round(h * 0.46);
+      const panelX = this.open ? w - this.panelW + 2 : w + 4;
+      targets = [[this.panel, panelX, Math.round(middle - this.panelH / 2)], [this.tab, (this.open ? panelX : w + 2) - this.tabW + 2, Math.round(middle - this.tabH / 2)]];
+      this.tabArrow.setTexture(this.open ? 'icon_arrowRight' : 'icon_arrowLeft').setPosition(10, 7);
+      this.tabIcon.setPosition(10, 20);
+      this.tabCount.setPosition(11, 28);
     } else {
-      panelX = Math.round((w - this.panelW) / 2);
-      panelY = this.open ? this.anchorY : h + 4;
-      tabX = Math.round((w - this.tabW) / 2);
-      tabY = (this.open ? panelY : h) - this.tabH + 1;
-      this.tabArrow.setTexture(this.open ? 'icon_arrowDown' : 'icon_arrowUp');
-      this.tabArrow.setPosition(7, 7);
-      this.tabIcon.setPosition(18, 7);
+      const panelY = this.open ? h - this.panelH + 2 : h + 4;
+      targets = [[this.panel, Math.round((w - this.panelW) / 2), panelY], [this.tab, Math.round((w - this.tabW) / 2), (this.open ? panelY : h + 2) - this.tabH + 2]];
+      this.tabArrow.setTexture(this.open ? 'icon_arrowDown' : 'icon_arrowUp').setPosition(8, 10);
+      this.tabIcon.setPosition(21, 10);
+      this.tabCount.setPosition(33, 5);
     }
-    const targets = [
-      [this.panel, panelX, panelY],
-      [this.tab, tabX, tabY],
-    ];
     for (const [obj, x, y] of targets) {
       this.scene.tweens.killTweensOf(obj);
       if (animate) this.scene.tweens.add({ targets: obj, x, y, duration: 220, ease: 'Back.Out' });
@@ -140,34 +118,28 @@ export class SeedDrawer {
   }
 
   refresh() {
-    const state = this.ctx.state;
-    const key = this.slots.filter((slot) => isCropUnlocked(state, slot.id)).map((slot) => slot.id).join(',');
-    if (this.width && key !== this.shownKey) {
-      this.layout(this.width, this.height, this.bottomReserved);
+    if (!this.width) return;
+    const { state } = this.ctx;
+    const shown = this.owned();
+    if (shown.map((slot) => slot.id).join(',') !== this.shownKey) {
+      this.layout(this.width, this.height);
       return;
     }
-    this.slots.forEach((slot) => {
-      const unlocked = isCropUnlocked(state, slot.id);
-      const count = state.seeds[slot.id] || 0;
+    const g = this.panelGraphics.clear();
+    drawPanel(g, 0, 0, this.panelW, this.panelH, uiColors.panel, { light: uiColors.panelLight });
+    shown.forEach((slot) => {
       const selected = state.selectedCrop === slot.id;
-      slot.g.clear();
-      if (selected) {
-        slot.g.fillStyle(uiColors.yellow, 1);
-        slot.g.fillRect(slot.x, slot.y, slotW, slotH);
-        slot.g.fillStyle(uiColors.panelLight, 1);
-        slot.g.fillRect(slot.x + 1, slot.y + 1, slotW - 2, slotH - 2);
-      }
-      slot.icon.setTexture(unlocked ? 'icon_' + crops[slot.id].icon : 'icon_lock');
-      slot.icon.setAlpha(unlocked && count > 0 ? 1 : 0.45);
-      slot.count.setText(unlocked ? String(Math.min(99, count)) : '');
+      if (selected) g.fillStyle(uiColors.yellow, 1).fillRect(slot.x + 1, slot.y, cell - 2, cell).fillRect(slot.x, slot.y + 1, cell, cell - 2).fillStyle(0x5a4a9a, 1).fillRect(slot.x + 1, slot.y + 1, cell - 2, cell - 2);
+      slot.count.setText(String(Math.min(99, state.seeds[slot.id]))).setColor(selected ? palette.Y : palette.w);
     });
-    this.tabIcon.setTexture('icon_' + crops[state.selectedCrop].icon);
+    const left = state.seeds[state.selectedCrop] || 0;
+    this.tabIcon.setTexture('icon_' + state.selectedCrop).setAlpha(left ? 1 : 0.4);
+    this.tabCount.setText(String(Math.min(99, left)));
   }
 
   // Area ocupada (para no tomar toques del mundo)
   contains(x, y) {
-    const inPanel = x >= this.panel.x && x <= this.panel.x + this.panelW && y >= this.panel.y && y <= this.panel.y + this.panelH;
-    const inTab = x >= this.tab.x - 4 && x <= this.tab.x + this.tabW + 4 && y >= this.tab.y - 4 && y <= this.tab.y + this.tabH + 4;
-    return inPanel || inTab;
+    const inside = (o, w, h, m) => x >= o.x - m && x <= o.x + w + m && y >= o.y - m && y <= o.y + h + m;
+    return this.container.visible && (inside(this.panel, this.panelW, this.panelH, 0) || inside(this.tab, this.tabW, this.tabH, 4));
   }
 }

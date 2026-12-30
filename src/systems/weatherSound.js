@@ -1,6 +1,8 @@
-// Lluvia y polvo de fondo: un ruido filtrado continuo que sube y baja con la intensidad del clima.
+// Clima de fondo: un ruido filtrado continuo que sube y baja con la intensidad del clima.
 const beds = {
   rain: { noise: 'noise', type: 'bandpass', frequency: 2300, q: 0.4, volume: 0.075 },
+  wind: { noise: 'noise', type: 'bandpass', frequency: 700, q: 0.9, volume: 0.1, sway: 320 },
+  snow: { noise: 'noise', type: 'lowpass', frequency: 420, q: 0.3, volume: 0.05 },
   dust: { noise: 'brown', type: 'bandpass', frequency: 480, q: 0.6, volume: 0.75, sway: 220 },
 };
 
@@ -37,7 +39,7 @@ export class WeatherSound {
     return { gain, nodes, volume: 0 };
   }
 
-  // kind: 'rain', 'dust' u otro (silencio). amount: 0..1
+  // kind: 'rain', 'dust', 'wind', 'snow' u otro (silencio). amount: 0..1
   follow(kind, amount) {
     const now = this.kit.context.currentTime;
     for (const id of Object.keys(beds)) {

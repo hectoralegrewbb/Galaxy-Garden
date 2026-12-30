@@ -19,35 +19,27 @@ export const uiColors = {
   red: hexToInt(palette.r),
 };
 
-// Rectangulo con esquinas redondeadas de 2 px, borde oscuro y sombra abajo
+// Panel del juego: esquinas redondeadas de 3 px, contorno, luz arriba, sombra abajo.
 export function drawPanel(g, x, y, w, h, fill = uiColors.panel, options = {}) {
   const border = options.border ?? uiColors.border;
   const shadow = options.shadow ?? 2;
-  const light = options.light;
   x = Math.round(x);
   y = Math.round(y);
   w = Math.round(w);
   h = Math.round(h);
-  if (shadow) {
-    g.fillStyle(uiColors.shadow, 0.55);
-    g.fillRect(x + 2, y + h, w - 4, shadow);
-  }
-  g.fillStyle(border, 1);
-  g.fillRect(x + 2, y, w - 4, h);
-  g.fillRect(x, y + 2, w, h - 4);
-  g.fillRect(x + 1, y + 1, w - 2, h - 2);
-  g.fillStyle(fill, 1);
-  g.fillRect(x + 2, y + 1, w - 4, h - 2);
-  g.fillRect(x + 1, y + 2, w - 2, h - 4);
-  if (light !== undefined) {
-    g.fillStyle(light, 1);
-    g.fillRect(x + 2, y + 1, w - 4, 1);
-    g.fillRect(x + 1, y + 2, 1, h - 5);
-  }
-  if (options.dark !== undefined) {
-    g.fillStyle(options.dark, 1);
-    g.fillRect(x + 2, y + h - 2, w - 4, 1);
-  }
+  if (shadow) g.fillStyle(uiColors.shadow, 0.5).fillRect(x + 3, y + h, w - 6, shadow).fillRect(x + 1, y + h - 1, w - 2, 1);
+  g.fillStyle(border, 1).fillRect(x + 3, y, w - 6, h).fillRect(x, y + 3, w, h - 6).fillRect(x + 1, y + 1, w - 2, h - 2);
+  g.fillStyle(fill, 1).fillRect(x + 3, y + 1, w - 6, h - 2).fillRect(x + 1, y + 3, w - 2, h - 6).fillRect(x + 2, y + 2, w - 4, h - 4);
+  if (options.light !== undefined) g.fillStyle(options.light, 1).fillRect(x + 3, y + 1, w - 6, 1).fillRect(x + 2, y + 2, 1, 1).fillRect(x + w - 3, y + 2, 1, 1);
+  if (options.dark !== undefined) g.fillStyle(options.dark, 1).fillRect(x + 3, y + h - 3, w - 6, 2).fillRect(x + 2, y + h - 4, w - 4, 1);
+}
+
+// Barra de avance redondeada
+export function drawBar(g, x, y, w, ratio, color = uiColors.green, light = 0xb5e36a) {
+  g.fillStyle(uiColors.border, 1).fillRect(x + 1, y, w - 2, 6).fillRect(x, y + 1, w, 4);
+  g.fillStyle(0x4a3f7a, 1).fillRect(x + 1, y + 1, w - 2, 4);
+  const full = Math.round((w - 2) * Math.max(0, Math.min(1, ratio)));
+  if (full > 0) g.fillStyle(color, 1).fillRect(x + 1, y + 1, full, 4).fillStyle(light, 1).fillRect(x + 1, y + 1, full, 1);
 }
 
 export function makeText(scene, x, y, text, options = {}) {
@@ -57,7 +49,7 @@ export function makeText(scene, x, y, text, options = {}) {
     color: options.color || palette.w,
     align: options.align || 'left',
     wordWrap: options.wrap ? { width: options.wrap } : undefined,
-    lineSpacing: options.lineSpacing ?? 3,
+    lineSpacing: options.lineSpacing ?? 1,
   });
   if (options.shadow !== false) t.setShadow(1, 1, palette.k, 0, false, true);
   if (options.origin) t.setOrigin(...options.origin);
@@ -152,15 +144,19 @@ export class PixelButton {
   redraw() {
     const o = this.options;
     const g = this.graphics;
-    const press = this.down ? 1 : 0;
-    const fill = this.enabled ? o.fill ?? uiColors.button : uiColors.greyDark;
-    const dark = this.enabled ? o.dark ?? uiColors.buttonDark : uiColors.shadow;
+    const press = this.down ? 2 : 0;
+    const fill = this.enabled ? o.fill ?? uiColors.button : 0x5a5478;
+    const dark = this.enabled ? o.dark ?? uiColors.buttonDark : 0x3d3858;
+    const { width: w, height: h } = this;
+    // cuerpo con labio de 3 px: al apretar baja 2 y el labio se esconde
     g.clear();
-    g.fillStyle(uiColors.border, 1);
-    g.fillRect(2, 2 + 1, this.width - 4, this.height - 2);
-    drawPanel(g, 0, press, this.width, this.height - 1, fill, { shadow: 0, dark, light: this.enabled ? 0xffffff : undefined });
-    const cx = this.width / 2;
-    const cy = (this.height - 1) / 2 + press;
+    g.fillStyle(uiColors.border, 1).fillRect(3, press, w - 6, h - press).fillRect(1, press + 1, w - 2, h - press - 2).fillRect(0, press + 3, w, h - press - 6);
+    g.fillStyle(dark, 1).fillRect(3, press + 1, w - 6, h - press - 2).fillRect(1, press + 3, w - 2, h - press - 6).fillRect(2, press + 2, w - 4, h - press - 4);
+    const face = h - 4 - (press ? 1 : 0);
+    g.fillStyle(fill, 1).fillRect(3, press + 1, w - 6, face - press).fillRect(1, press + 3, w - 2, face - press - 4).fillRect(2, press + 2, w - 4, face - press - 2);
+    if (this.enabled) g.fillStyle(0xffffff, 0.5).fillRect(3, press + 1, w - 6, 1).fillRect(2, press + 2, 1, 2);
+    const cx = w / 2;
+    const cy = Math.floor((h - 3) / 2) + press;
     let iconX = cx;
     if (this.icon && this.label && o.text) {
       iconX = 4 + this.icon.width / 2 + (o.iconPad || 2);

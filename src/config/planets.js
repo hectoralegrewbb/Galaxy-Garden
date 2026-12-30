@@ -17,3 +17,4 @@ export const planetOrder = ['brote'];
 // Zona de la nave, centrada en el angulo 0 (arriba al empezar). Medida en px de superficie.
 export const baseHalfWidth = 44;
 export const bedGap = 26;
+export const mailboxAt = 57; // buzon de los vecinos, entre la nave y el primer cantero

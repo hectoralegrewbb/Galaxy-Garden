@@ -1,7 +1,7 @@
 // Vista galaxia: los planetas como un mapa, unidos por rutas punteadas.
 import { planets, planetOrder } from '../config/planets.js';
 import { galaxyMap } from '../model/galaxyGen.js';
-import { paintPlanet } from '../art/planetPainter.js';
+import { paintSmallPlanet } from '../art/planetPainter.js';
 import { fontFamily } from '../config/constants.js';
 import { palette } from '../art/palette.js';
 
@@ -23,7 +23,7 @@ export class GalaxyRenderer {
       const sub = scene.add.text(0, 0, '', { fontFamily, fontSize: '8px', color: palette.g }).setOrigin(0.5, 0);
       const weatherIcon = scene.add.image(0, 0, 'icon_sun').setVisible(false);
       this.container.add([image, label, sub, weatherIcon]);
-      const size = Math.max(10, Math.min(20, Math.round(planets[id].radius / 10)));
+      const size = Math.max(14, Math.min(26, Math.round(planets[id].radius / 8)));
       this.nodes[id] = { image, label, sub, weatherIcon, x: 0, y: 0, size, signature: '' };
     }
     this.marker = scene.add.image(0, 0, 'miniShip').setOrigin(0.5, 1);
@@ -46,7 +46,7 @@ export class GalaxyRenderer {
       node.y = Math.round(top + map[id][1] * usable - height / 2);
       node.image.setPosition(node.x, node.y);
       node.label.setPosition(node.x, node.y + node.size + 8);
-      node.sub.setPosition(node.x, node.y + node.size + 18);
+      node.sub.setPosition(node.x, node.y + node.size + 17);
       node.weatherIcon.setPosition(node.x + node.size + 6, node.y - node.size);
     }
     this.drawRoutes();
@@ -81,21 +81,12 @@ export class GalaxyRenderer {
       if (sig !== node.signature) {
         node.signature = sig;
         const key = 'planetGalaxy_' + id;
-        const canvas = paintPlanet(node.size, () => life, {
-          dryTop: planets[id].dryTop,
-          planetLife: life,
-          seed: planets[id].seed,
-          band: 2,
-          atmosphere: Math.min(1, life * 1.6),
-          atmosphereThickness: 4,
-          buckets: 32,
-        });
+        const canvas = paintSmallPlanet(node.size, () => life, { dryTop: planets[id].dryTop, planetLife: life, seed: planets[id].seed });
         if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
         this.scene.textures.addCanvas(key, canvas);
         node.image.setTexture(key);
       }
       const visited = info.visited.includes(id);
-      node.image.setRotation(this.time * 0.15 * (planetOrder.indexOf(id) % 2 ? -1 : 1));
       node.image.setAlpha(visited || id === info.current ? 1 : 0.75);
       node.sub.setText(visited ? Math.round(life * 100) + '%' : 'sin visitar');
       node.sub.setColor(visited ? palette.g : palette.s);

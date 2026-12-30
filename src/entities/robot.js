@@ -15,14 +15,15 @@ export class Robot {
     this.angle = wrapAngle(Math.PI * 0.7 * (slot + 1) + robotOrder.indexOf(type) * 0.9);
     this.speed = this.def.speed / radius; // rad/s
     this.direction = slot % 2 === 0 ? 1 : -1;
-    this.hover = 26 + (slot % 3) * 6;
+    this.hover = 40 + (slot % 3) * 8; // px de mundo, por encima de las copas bajas
     this.time = slot * 1.3;
     this.cooldown = 0;
     this.spraying = 0;
   }
 
   frameKey() {
-    return this.def.frames[Math.floor(this.time * 6) % 2];
+    if (this.spraying > 0) return this.type + 'BotWork';
+    return this.type + 'Bot' + (Math.floor(this.time * 14) % 2);
   }
 
   // Devuelve lo que hizo en este paso ({ kind, index, ... }) o null
@@ -72,8 +73,8 @@ export class Robot {
     }
     if (this.type === 'harvest' && isRipe(p)) {
       const result = harvestPlot(p);
-      addToBasket(state, result.cropId, result.amount);
-      return { kind: 'harvest', cropId: result.cropId, amount: result.amount };
+      addToBasket(state, result.cropId, result.amount, result.golden);
+      return { kind: 'harvest', cropId: result.cropId, amount: result.amount, golden: result.golden };
     }
     return null;
   }

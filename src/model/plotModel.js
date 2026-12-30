@@ -3,7 +3,7 @@ import { crops, care, slotOf } from '../config/crops.js';
 import { careBoost } from '../config/robots.js';
 
 export function emptyPlot() {
-  return { crop: null, stage: 0, progress: 0, moisture: 0, dryFor: 0, wilted: false, harvests: 0, life: 0, tended: 0 };
+  return { crop: null, stage: 0, progress: 0, moisture: 0, dryFor: 0, wilted: false, harvests: 0, life: 0, tended: 0, spoiled: false, golden: false };
 }
 
 export function isRipe(plot) {
@@ -19,7 +19,8 @@ export function needsWater(plot) {
 }
 
 // Avanza el tiempo. Devuelve la lista de cosas que pasaron (para efectos y sonidos).
-export function updatePlot(plot, dt, dryness = 1, rainPerSecond = 0) {
+// boost: ritmo de crecimiento (clima, arcoiris, plantas amigas, noche).
+export function updatePlot(plot, dt, dryness = 1, rainPerSecond = 0, boost = 1) {
   const events = [];
   const thirst = plot.crop ? crops[plot.crop].thirst || 1 : 1;
   if (plot.tended > 0) plot.tended = Math.max(0, plot.tended - dt);
@@ -37,13 +38,14 @@ export function updatePlot(plot, dt, dryness = 1, rainPerSecond = 0) {
     plot.dryFor += dt;
     if (!plot.wilted && plot.dryFor >= care.wiltAfter && !isRipe(plot)) {
       plot.wilted = true;
+      plot.spoiled = true;
       events.push('wilted');
     }
   }
   if (!plot.crop || isRipe(plot) || plot.wilted || plot.moisture <= 0) return events;
 
   const crop = crops[plot.crop];
-  plot.progress += plot.tended > 0 ? dt * careBoost.growth : dt;
+  plot.progress += dt * boost * (plot.tended > 0 ? careBoost.growth : 1);
   plot.life = Math.min(1, plot.life + care.lifeWhileGrowing * dt);
   const needed = crop.stageTimes[plot.stage];
   if (plot.progress >= needed) {
@@ -64,6 +66,8 @@ export function plantPlot(plot, cropId, slot = 'bed') {
   plot.harvests = 0;
   plot.wilted = false;
   plot.dryFor = 0;
+  plot.spoiled = false;
+  plot.golden = false;
   return true;
 }
 
@@ -75,13 +79,15 @@ export function waterPlot(plot) {
   return { revived: wasWilted };
 }
 
-// Cosecha: devuelve { cropId, amount } o null
+// Cosecha: devuelve { cropId, amount, golden } o null
 export function harvestPlot(plot) {
   if (!isRipe(plot)) return null;
   const crop = crops[plot.crop];
-  const result = { cropId: crop.id, amount: crop.yield };
+  const result = { cropId: crop.id, amount: crop.yield, golden: Boolean(plot.golden) };
   plot.life = Math.min(1, plot.life + crop.lifeGain);
   plot.harvests += 1;
+  plot.golden = false;
+  plot.spoiled = false;
   const regrow = crop.regrow;
   if (regrow && plot.harvests < regrow.harvests) {
     plot.stage = regrow.toStage;

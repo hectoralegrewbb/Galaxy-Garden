@@ -34,6 +34,30 @@ export const palette = {
   E: '#d0587e',
 };
 
+// Rampas de 4 tonos [brillo, claro, medio, oscuro] para dar volumen. Los tonos giran hacia el violeta
+// en la sombra y hacia el amarillo en la luz, igual en todo el juego.
+export const ramps = {
+  leaf: ['#d3f07a', '#97d95a', '#58b350', '#2f8049'],
+  leafCool: ['#a8e58a', '#5fc077', '#349663', '#1d6852'],
+  leafWarm: ['#eaf28a', '#b9d957', '#84b048', '#4f7f40'],
+  leafBlue: ['#c4f5e0', '#7fd9c4', '#4aa6ab', '#2f6f8a'],
+  bark: ['#d9a673', '#a8714a', '#7a4d38', '#53343a'],
+  red: ['#ffc2a6', '#f4705a', '#d5434a', '#97304a'],
+  orange: ['#ffe6a0', '#ffae45', '#ee7d2e', '#b4502f'],
+  yellow: ['#fff8c4', '#ffe063', '#f2b135', '#bf782b'],
+  pink: ['#ffe6ec', '#ffa8c2', '#e56c94', '#a94479'],
+  purple: ['#ead8ff', '#b99be6', '#8762c6', '#573b8f'],
+  blue: ['#dff5ff', '#8fcdf8', '#4f95de', '#3062ab'],
+  cream: ['#fffdf2', '#f6eccb', '#e0c896', '#b08d68'],
+  metal: ['#ffffff', '#e4e8f2', '#b3bcd2', '#7b86a3'],
+  dirt: ['#e8c08a', '#c08a55', '#8f5f40', '#5f3f36'],
+  wetDirt: ['#a87a5a', '#7d5441', '#573a33', '#3c2831'],
+  sand: ['#f6d9a2', '#e2b577', '#c08c55', '#8d6145'],
+  stone: ['#e8ebf3', '#b9c1d4', '#8a94ae', '#5f6883'],
+  skin: ['#ffe2c4', '#f7c196', '#df9670', '#ab6758'],
+  star: ['#ffffff', '#fff3b0', '#ffd257', '#d88b3a'],
+};
+
 // Colores del planeta (suelo seco a vivo) y del espacio.
 export const planetColors = {
   dryTop: ['#e2a868', '#c98a4e', '#a86c3a'],

@@ -9,11 +9,11 @@ export class Notices {
     this.hintBox = scene.add.container(0, 0).setDepth(50).setVisible(false);
     this.flyDepth = 120;
     this.hintGraphics = scene.add.graphics();
-    this.hintText = makeText(scene, 0, 0, '', { color: palette.w, lineSpacing: 4 });
+    this.hintText = makeText(scene, 0, 0, '', { color: palette.w, lineSpacing: 2 });
     this.hintBox.add([this.hintGraphics, this.hintText]);
     this.toastBox = scene.add.container(0, 0).setDepth(110).setVisible(false);
     this.toastGraphics = scene.add.graphics();
-    this.toastText = makeText(scene, 0, 0, '', { color: palette.Y, align: 'center', lineSpacing: 4 });
+    this.toastText = makeText(scene, 0, 0, '', { color: palette.Y, align: 'center', lineSpacing: 2 });
     this.toastBox.add([this.toastGraphics, this.toastText]);
     this.toastTime = 0;
     const bus = ctx.bus;
@@ -45,6 +45,10 @@ export class Notices {
     this.setHint(this.hint, true);
   }
 
+  hintVisible() {
+    return this.hintBox.visible;
+  }
+
   setHint(text, silent = false) {
     this.hint = text;
     if (!text || this.hintAllowed === false) {
@@ -53,10 +57,10 @@ export class Notices {
     }
     this.hintText.setWordWrapWidth(this.maxW - 14).setText(text);
     const w = Math.min(this.maxW, this.hintText.width + 14);
-    const h = this.hintText.height + 9;
+    const h = this.hintText.height + 8;
     this.hintGraphics.clear();
     drawPanel(this.hintGraphics, 0, 0, w, h, 0x24305e, { light: 0x3f5a9a });
-    this.hintText.setPosition(7, 5);
+    this.hintText.setPosition(7, 3);
     this.hintBox.setPosition(Math.round((this.width - w) / 2), this.top).setVisible(true);
     if (!silent) {
       this.hintBox.setAlpha(0);
@@ -67,14 +71,14 @@ export class Notices {
   toast(text, color, seconds = 2.4, big = false) {
     this.toastText.setColor(color).setWordWrapWidth(this.maxW - 14).setText(text);
     const w = Math.min(this.maxW, this.toastText.width + 14);
-    const h = this.toastText.height + 9;
+    const h = this.toastText.height + 8;
     this.toastGraphics.clear();
     drawPanel(this.toastGraphics, 0, 0, w, h, big ? 0x2f6b3a : uiColors.panel, { light: big ? 0x4a9a48 : uiColors.panelLight });
-    this.toastText.setPosition(7, 5);
-    let y = this.hintBox.visible ? Math.round(this.hintBox.y + this.hintText.height + 14) : this.top;
-    if (this.mode === 'galaxy') y = Math.round(this.height - h - 10);
-    else if (this.mode === 'planet') y = Math.round(this.height - h - (this.height > this.width ? 60 : 10));
-    this.toastBox.setPosition(Math.round((this.width - w) / 2), y).setVisible(true).setAlpha(1).setScale(1);
+    this.toastText.setPosition(7, 3);
+    let y = this.ctx.menuOpen ? Math.round(this.height - h - 8) : this.hintBox.visible ? Math.round(this.hintBox.y + this.hintText.height + 14) : this.top;
+    if (this.mode === 'galaxy' && !this.ctx.menuOpen) y = Math.round(this.height - h - 10);
+    else if (this.mode === 'planet' && !this.ctx.menuOpen) y = Math.round(this.height - h - (this.height > this.width ? 64 : 10));
+    this.toastBox.setPosition(Math.round((this.width - w) / 2), y).setVisible(true).setAlpha(1);
     this.scene.tweens.killTweensOf(this.toastBox);
     this.toastBox.y += 6;
     this.scene.tweens.add({ targets: this.toastBox, y, duration: 200, ease: 'Back.Out' });
@@ -135,8 +139,9 @@ export class Notices {
 
   bump(target) {
     this.scene.tweens.killTweensOf(target);
-    target.setScale(1.6);
-    this.scene.tweens.add({ targets: target, scale: 1, duration: 200, ease: 'Back.Out' });
+    // saltito en pixeles enteros, sin agrandar el icono
+    target.setY(10);
+    this.scene.tweens.add({ targets: target, y: 14, duration: 180, ease: 'Bounce.Out' });
     if (target === this.scene.moneyIcon) this.ctx.sfx.play('coin');
   }
 }

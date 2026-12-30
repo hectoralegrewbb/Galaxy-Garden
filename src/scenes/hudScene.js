@@ -1,14 +1,13 @@
-// Interfaz encima del juego: plata, agua, cosecha, vida del planeta, zoom, semillas, controles y avisos.
-import { planets } from '../config/planets.js';
-import { palette } from '../art/palette.js';
-import { basketCount, planetLife, currentPlanetState } from '../model/gameState.js';
+// Interfaz encima del juego: estado, mision, semillas, controles, menus y avisos. Cada pieza vive en src/ui.
 import { drawPanel, makeText, PixelButton, uiColors } from '../ui/pixelUi.js';
+import { StatusBar } from '../ui/statusBar.js';
+import { MissionPill } from '../ui/missionPill.js';
 import { ShipMenu } from '../ui/shipMenu.js';
+import { BookPanel } from '../ui/bookPanel.js';
 import { SeedDrawer } from '../ui/seedDrawer.js';
 import { TouchControls } from '../ui/touchControls.js';
 import { Notices } from '../ui/notices.js';
 import { TravelDialog } from '../ui/travelDialog.js';
-import { GoalsPanel } from '../ui/goalsPanel.js';
 import { haptics } from '../systems/haptics.js';
 
 // Boton de sonido: cada toque pasa al modo siguiente
@@ -17,6 +16,7 @@ const soundModes = {
   fx: { icon: 'icon_soundOn', text: 'Solo sonidos' },
   off: { icon: 'icon_soundOff', text: 'Silencio' },
 };
+const modeNames = { surface: null, planet: 'Vista del planeta', galaxy: 'Elegí un planeta para viajar' };
 
 export class HudScene extends Phaser.Scene {
   constructor() {
@@ -27,47 +27,39 @@ export class HudScene extends Phaser.Scene {
     this.ctx = this.registry.get('ctx');
     this.state = this.ctx.state;
     this.bus = this.ctx.bus;
-    this.statsGraphics = this.add.graphics();
-    this.moneyIcon = this.add.image(0, 0, 'icon_coin');
-    this.moneyText = makeText(this, 0, 0, '', { color: palette.Y });
-    this.basketIcon = this.add.image(0, 0, 'icon_basket');
-    this.basketText = makeText(this, 0, 0, '');
-    this.drops = Array.from({ length: 10 }, () => this.add.image(0, 0, 'icon_drop'));
-    this.lifeGraphics = this.add.graphics();
-    this.planetName = makeText(this, 0, 0, '', { color: palette.w });
-    this.lifeText = makeText(this, 0, 0, '', { color: palette.l });
-    this.leaf = this.add.image(0, 0, 'icon_leaf');
-    this.weatherIcon = this.add.image(0, 0, 'icon_sun');
-    this.weatherText = makeText(this, 0, 0, '', { color: palette.b });
-    this.zoomOutBtn = new PixelButton(this, { width: 20, height: 19, text: '-', onPress: () => this.bus.emit('cmd:zoom', 1) });
-    this.zoomInBtn = new PixelButton(this, { width: 20, height: 19, text: '+', onPress: () => this.bus.emit('cmd:zoom', -1) });
-    this.soundBtn = new PixelButton(this, {
-      width: 20,
-      height: 19,
-      icon: soundModes[this.ctx.sfx.mode].icon,
-      fill: uiColors.panelLight,
-      dark: uiColors.panel,
-      onPress: () => this.toggleSound(),
-    });
-    this.goalsBtn = new PixelButton(this, {
-      width: 20,
-      height: 19,
-      icon: 'icon_trophy',
-      fill: uiColors.panelLight,
-      dark: uiColors.panel,
-      onPress: () => this.goals.toggle(),
-    });
-    this.modeText = makeText(this, 0, 0, '', { color: palette.u });
-    this.keyHint = makeText(this, 0, 0, 'A/D mover\nW saltar\nESPACIO usar\nTAB vista\nF semillas\nL logros', { color: palette.S, shadow: false, lineSpacing: 3 });
+    this.status = new StatusBar(this, this.ctx);
+    const dark = { fill: uiColors.panelLight, dark: uiColors.panel };
+    this.buttons = [
+      new PixelButton(this, { width: 22, height: 21, icon: 'icon_book', ...dark, onPress: () => this.book.toggle() }),
+      new PixelButton(this, { width: 22, height: 21, icon: soundModes[this.ctx.sfx.mode].icon, ...dark, onPress: () => this.toggleSound() }),
+      new PixelButton(this, { width: 22, height: 21, icon: 'icon_minus', onPress: () => this.bus.emit('cmd:zoom', 1) }),
+      new PixelButton(this, { width: 22, height: 21, icon: 'icon_plus', onPress: () => this.bus.emit('cmd:zoom', -1) }),
+    ];
+    [this.bookBtn, this.soundBtn, this.zoomOutBtn, this.zoomInBtn] = this.buttons;
+    const keyText = makeText(this, 6, 3, 'A/D mover\nW saltar\nESPACIO usar\nTAB vista\nF semillas\nL cuaderno');
+    const keyPanel = this.add.graphics();
+    this.keyHintHeight = keyText.height + 8;
+    drawPanel(keyPanel, 0, 0, keyText.width + 12, this.keyHintHeight, uiColors.panel, { light: uiColors.panelLight });
+    this.keyHint = this.add.container(0, 0, [keyPanel, keyText]);
 
+    this.pill = new MissionPill(this, this.ctx, (tab) => this.book.toggle(tab));
     this.drawer = new SeedDrawer(this, this.ctx);
     this.controls = new TouchControls(this, this.ctx);
     this.notices = new Notices(this, this.ctx);
     this.shipMenu = new ShipMenu(this, this.ctx);
     this.travelDialog = new TravelDialog(this, this.ctx);
-    this.goals = new GoalsPanel(this, this.ctx);
+    this.book = new BookPanel(this, this.ctx);
 
     this.bindBus();
+    this.bindInput();
+    this.scale.on('resize', this.layout, this);
+    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
+    this.setMode('surface');
+    this.layout();
+    this.time.delayedCall(16000, () => this.tweens.add({ targets: this.keyHint, alpha: 0, duration: 800 }));
+  }
+
+  bindInput() {
     this.input.on('pointerdown', (pointer, over) => this.onPointer(pointer, over));
     // mantener apretado el suelo: el granjero sigue al dedo mientras lo arrastras
     this.worldPointer = null;
@@ -83,16 +75,10 @@ export class HudScene extends Phaser.Scene {
     this.input.keyboard.on('keydown', (event) => {
       this.shipMenu.handleKey(event.code);
       this.travelDialog.handleKey(event.code);
-      if (this.goals.isOpen()) this.goals.handleKey(event.code);
-      else if (event.code === 'KeyL') this.goals.toggle();
+      if (this.book.isOpen()) this.book.handleKey(event.code);
+      else if (event.code === 'KeyL') this.book.toggle();
       if (event.code === 'KeyF' && !this.ctx.menuOpen) this.drawer.toggle();
     });
-    this.scale.on('resize', this.layout, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
-    this.layout();
-    this.refreshStats();
-    this.setMode('surface');
-    this.time.delayedCall(16000, () => this.tweens.add({ targets: this.keyHint, alpha: 0, duration: 800 }));
   }
 
   bindBus() {
@@ -101,13 +87,14 @@ export class HudScene extends Phaser.Scene {
       this.events.once('shutdown', () => this.bus.off(name, fn, this));
     };
     on('openShip', () => this.shipMenu.open());
+    on('openBook', () => this.book.open());
     on('askTravel', (id) => this.travelDialog.open(id));
-    on('selection', () => this.drawer.refresh());
-    on('money', () => this.refreshStats());
+    ['selection', 'shop:bought', 'unlock', 'book:changed', 'book:read'].forEach((name) => on(name, () => this.drawer.refresh()));
     on('mode', (mode) => this.setMode(mode));
-    on('shop:bought', () => this.drawer.refresh());
-    on('unlock', () => this.drawer.refresh());
     on('achievement', (item) => this.celebrate(item));
+    on('book:letter', () => this.nudgeBook('Llegó una carta: está en el buzón'));
+    on('book:letterReady', () => this.nudgeBook());
+    on('book:order', () => this.nudgeBook());
   }
 
   onPointer(pointer, over) {
@@ -115,12 +102,20 @@ export class HudScene extends Phaser.Scene {
     this.ctx.sfx.unlock();
     this.ctx.music.start();
     if (over.length || this.ctx.menuOpen) return;
-    if (this.drawer.contains(pointer.x, pointer.y) || this.controls.contains(pointer.x, pointer.y)) return;
+    if ([this.drawer, this.controls, this.pill].some((piece) => piece.contains(pointer.x, pointer.y))) return;
     if (this.mode !== 'galaxy') {
       this.worldPointer = pointer;
       this.lastWorldTap = pointer.downTime;
     }
     this.bus.emit('cmd:worldTap', pointer.x, pointer.y);
+  }
+
+  // El libro salta cuando hay algo nuevo
+  nudgeBook(text) {
+    if (text && !this.ctx.menuOpen) this.bus.emit('toast', text);
+    const { container } = this.bookBtn;
+    this.tweens.killTweensOf(container);
+    this.tweens.add({ targets: container, y: { from: 3, to: 0 }, duration: 110, yoyo: true, repeat: 3, onComplete: () => container.setY(3) });
   }
 
   // Logro conseguido: cartel dorado, sonido, vibracion y monedas que vuelan al contador
@@ -130,9 +125,8 @@ export class HudScene extends Phaser.Scene {
     haptics.play('unlock');
     this.bus.emit('unlock', '¡Logro! ' + item.name + '  +$' + item.reward);
     this.bus.emit('coinBurst', item.reward, false);
-    if (this.goals.isOpen()) this.goals.build();
-    this.tweens.add({ targets: this.goalsBtn.container, y: '-=3', duration: 120, yoyo: true, repeat: 2 });
-    this.refreshStats();
+    if (this.book.isOpen() && this.book.tab === 'goals') this.book.build();
+    this.nudgeBook();
   }
 
   toggleSound() {
@@ -146,12 +140,9 @@ export class HudScene extends Phaser.Scene {
 
   setMode(mode) {
     this.mode = mode;
-    const names = { surface: 'SUPERFICIE', planet: 'PLANETA', galaxy: 'GALAXIA' };
-    this.modeText.setText(names[mode] || '');
-    this.modeText.setX(this.width - 4 - this.modeText.width);
     this.notices.setHintAllowed(mode === 'surface');
     this.notices.setMode(mode);
-    if (mode === 'galaxy') this.bus.emit('toast', 'Elegí un planeta para viajar');
+    if (modeNames[mode]) this.bus.emit('toast', modeNames[mode]);
   }
 
   layout() {
@@ -159,115 +150,41 @@ export class HudScene extends Phaser.Scene {
     this.width = width;
     this.height = height;
     const portrait = height > width;
-    // estadisticas arriba a la izquierda
-    const g = this.statsGraphics;
-    g.clear();
-    drawPanel(g, 3, 3, 92, 31, uiColors.panel, { light: uiColors.panelLight });
-    this.moneyIcon.setPosition(11, 11);
-    this.moneyText.setPosition(18, 7);
-    this.basketIcon.setPosition(68, 11);
-    this.basketText.setPosition(75, 7);
-    this.drops.forEach((d, i) => d.setPosition(10 + i * 8, 26));
-    // botones arriba a la derecha
-    this.zoomInBtn.setPosition(width - 24, 3);
-    this.zoomOutBtn.setPosition(width - 46, 3);
-    this.soundBtn.setPosition(width - 68, 3);
-    this.goalsBtn.setPosition(width - 90, 3);
-    this.modeText.setPosition(width - 4 - this.modeText.width, 25);
-    // vida del planeta
-    const lifeW = portrait ? width - 8 : 118;
-    const lifeX = portrait ? 4 : Math.round((width - lifeW) / 2);
-    const lifeY = portrait ? 37 : 4;
-    this.lifeBox = { x: lifeX, y: lifeY, w: lifeW };
-    this.planetName.setPosition(lifeX + 4, lifeY + 3);
-    this.leaf.setPosition(lifeX + 6, lifeY + 18);
-    this.lifeText.setPosition(lifeX + lifeW - 30, lifeY + 14);
-    this.weatherIcon.setPosition(lifeX + 7, lifeY + 31);
-    this.weatherText.setPosition(lifeX + 14, lifeY + 27);
-    this.drawer.layout(width, height, this.controls.reservedBottom());
+    this.buttons.forEach((b, i) => b.setPosition(width - 3 - (4 - i) * 23, 3));
+    const bottom = this.status.layout(width, height);
+    this.pill.layout(width, height, bottom);
+    this.drawer.layout(width, height);
     this.controls.layout(width, height);
-    this.keyHint.setPosition(5, height - 69).setVisible(!portrait && !this.controls.touchMode);
-    this.notices.layout(width, height, portrait ? 76 : 48);
-    this.lifeDrawn = false;
-  }
-
-  refreshStats() {
-    const s = this.state;
-    this.moneyText.setText(String(s.money));
-    this.basketText.setText(String(basketCount(s)));
-    this.drops.forEach((d, i) => {
-      d.setVisible(i < s.canCapacity);
-      d.setTexture(i < s.water ? 'icon_drop' : 'icon_dropEmpty');
-    });
-  }
-
-  drawLife(life) {
-    const { x, y, w } = this.lifeBox;
-    const g = this.lifeGraphics;
-    g.clear();
-    drawPanel(g, x, y, w, 37, uiColors.panel, { light: uiColors.panelLight });
-    const barX = x + 14;
-    const barW = w - 50;
-    g.fillStyle(uiColors.border, 1);
-    g.fillRect(barX, y + 15, barW, 6);
-    g.fillStyle(0x4a3f7a, 1);
-    g.fillRect(barX + 1, y + 16, barW - 2, 4);
-    g.fillStyle(uiColors.green, 1);
-    g.fillRect(barX + 1, y + 16, Math.round((barW - 2) * life), 4);
-    g.fillStyle(0xb5e36a, 1);
-    g.fillRect(barX + 1, y + 16, Math.round((barW - 2) * life), 1);
+    this.keyHint.setPosition(3, height - this.keyHintHeight - 5).setVisible(!portrait && !this.controls.touchMode);
+    this.notices.layout(width, height, portrait ? bottom + 36 : 62);
   }
 
   update(time, deltaMs) {
-    const dt = deltaMs / 1000;
-    const s = this.state;
-    const frame = this.ctx.frame;
-    const life = frame ? frame.life : planetLife(currentPlanetState(s));
-    const name = planets[s.currentPlanet].name.toUpperCase();
-    if (this.planetName.text !== name) this.planetName.setText(name);
-    const pct = Math.round(life * 100) + '%';
-    if (this.lifeText.text !== pct || !this.lifeDrawn) {
-      this.lifeText.setText(pct);
-      this.drawLife(life);
-      this.lifeDrawn = true;
-    }
-    this.refreshStatsLight();
-    this.refreshWeather(frame ? frame.weather : null);
+    const { frame } = this.ctx;
+    this.status.update(frame);
+    this.refreshSeeds();
+    this.pill.allowed = this.mode === 'surface' && !this.notices.hintVisible();
+    this.pill.update();
     this.controls.update(frame, this.mode === 'galaxy');
     this.zoomOutBtn.setEnabled(this.mode !== 'galaxy');
     this.zoomInBtn.setEnabled(this.mode !== 'surface');
-    this.drawer.container.setVisible(this.mode === 'surface');
-    this.notices.update(dt);
+    this.drawer.container.setVisible(this.mode === 'surface' && !this.ctx.menuOpen);
+    this.notices.update(deltaMs / 1000);
   }
 
-  refreshWeather(weather) {
-    if (!weather) return;
-    const names = { rain: 'Lluvia', dust: 'Polvo' };
-    const seconds = Math.max(0, Math.ceil(weather.timeLeft));
-    let text = 'Despejado';
-    let icon = 'icon_sun';
-    let color = palette.y;
-    if (weather.kind !== 'clear') {
-      text = names[weather.kind] + ' ' + seconds + 's';
-      icon = 'icon_' + weather.kind;
-      color = weather.kind === 'rain' ? palette.b : palette.T;
-    } else if (weather.warned) {
-      text = names[weather.next] + ' en ' + seconds + 's';
-      icon = 'icon_' + weather.next;
-      color = palette.e;
-    }
-    if (this.weatherText.text !== text) this.weatherText.setText(text).setColor(color);
-    if (this.weatherIcon.texture.key !== icon) this.weatherIcon.setTexture(icon);
+  // Los robots tambien gastan semillas: se mira en cada cuadro, se redibuja solo si cambio
+  refreshSeeds() {
+    const key = JSON.stringify(this.state.seeds) + this.state.selectedCrop;
+    if (key === this.seedKey) return;
+    this.seedKey = key;
+    this.drawer.refresh();
   }
 
-  refreshStatsLight() {
-    const s = this.state;
-    const key = s.money + ':' + s.water + ':' + s.canCapacity + ':' + basketCount(s) + ':' + s.selectedCrop + ':' + JSON.stringify(s.seeds);
-    if (key === this.lastStatsKey) return;
-    const seedsChanged = this.lastSeeds !== JSON.stringify(s.seeds) + s.selectedCrop;
-    this.lastSeeds = JSON.stringify(s.seeds) + s.selectedCrop;
-    this.lastStatsKey = key;
-    this.refreshStats();
-    if (seedsChanged) this.drawer.refresh();
+  get moneyIcon() {
+    return this.status.moneyIcon;
+  }
+
+  get basketIcon() {
+    return this.status.basketIcon;
   }
 }

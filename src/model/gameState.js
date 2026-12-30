@@ -1,12 +1,15 @@
 // Estado de la partida: plata, inventario, planetas. Guardado en localStorage. Sin Phaser.
 import { planets } from '../config/planets.js';
-import { crops, cropOrder, seedOrder } from '../config/crops.js';
+import { crops, seedOrder, golden } from '../config/crops.js';
 import { robotOrder } from '../config/robots.js';
 import { shopItems, startState } from '../config/shop.js';
 import { saveKey, offlineCapSeconds } from '../config/constants.js';
 import { buildLayout } from './planetLayout.js';
 import { emptyPlot, updatePlot } from './plotModel.js';
 import { createWeather, updateWeather, weatherEffects } from './weather.js';
+import { advanceClock } from './clock.js';
+import { growthBoost, goldenChance, friendPairs } from './growth.js';
+import { createBook } from './book.js';
 import { useGalaxy, newGalaxySeed } from './galaxyGen.js';
 
 export const slotCount = 3;
@@ -23,6 +26,16 @@ export function getLayout(planetId) {
 export function applyGalaxy(seed) {
   useGalaxy(seed);
   for (const id of Object.keys(layoutCache)) delete layoutCache[id];
+}
+
+// Lo que sumo la actualizacion de clima y vecinos. Sirve para partidas nuevas y para las viejas.
+function addNewSystems(state) {
+  state.clock = state.clock ?? 0.12;
+  state.stardust = state.stardust ?? 0;
+  state.golden = state.golden || {};
+  state.tally = { harvest: {}, weather: {}, golden: 0, stardust: 0, friendPairs: 0, ...state.tally };
+  state.book = { ...createBook(), ...state.book };
+  for (const planet of Object.values(state.planets)) planet.weather.rainbow = planet.weather.rainbow || 0;
 }
 
 export function createState(options = {}) {
@@ -50,6 +63,7 @@ export function createState(options = {}) {
   };
   ensurePlanet(state, 'brote');
   state.planets.brote.weather = createWeather('brote', 50, 'rain'); // la primera lluvia llega pronto para mostrar el clima
+  addNewSystems(state);
   return state;
 }
 
@@ -99,31 +113,51 @@ export function isItemUnlocked(state, itemId) {
   return bestLife(state) >= shopItems[itemId].unlockLife;
 }
 
-export function basketValue(state) {
-  return Object.entries(state.basket).reduce((sum, [id, n]) => sum + crops[id].price * n, 0);
+// Canasta menos lo reservado (keep: { cultivo: cantidad })
+function forSale(state, keep) {
+  return Object.entries(state.basket).map(([id, n]) => {
+    const left = Math.max(0, n - (keep[id] || 0));
+    return { id, left, shiny: Math.min(left, state.golden[id] || 0) };
+  });
+}
+
+export function basketValue(state, keep = {}) {
+  return forSale(state, keep).reduce((sum, { id, left, shiny }) => sum + crops[id].price * (left + shiny * (golden.worth - 1)), 0);
 }
 
 export function basketCount(state) {
   return Object.values(state.basket).reduce((sum, n) => sum + n, 0);
 }
 
-export function addToBasket(state, cropId, amount) {
+export function addToBasket(state, cropId, amount, isGolden = false) {
   state.basket[cropId] = (state.basket[cropId] || 0) + amount;
   state.stats.harvested += amount;
+  state.tally.harvest[cropId] = (state.tally.harvest[cropId] || 0) + amount;
+  if (!isGolden) return;
+  state.golden[cropId] = (state.golden[cropId] || 0) + amount;
+  state.tally.golden += 1;
 }
 
-export function sellBasket(state) {
-  const value = basketValue(state);
+// Vende todo menos lo que esperan los pedidos
+export function sellBasket(state, keep = {}) {
+  const value = basketValue(state, keep);
+  for (const { id, left, shiny } of forSale(state, keep)) {
+    state.basket[id] -= left;
+    state.golden[id] = (state.golden[id] || 0) - shiny;
+    if (!state.basket[id]) delete state.basket[id];
+    if (!state.golden[id]) delete state.golden[id];
+  }
   state.money += value;
   state.stats.earned += value;
-  state.basket = {};
   return value;
 }
 
 export function buySeeds(state, cropId, quantity) {
-  const cost = crops[cropId].cost * quantity;
-  if (!isCropUnlocked(state, cropId) || state.money < cost) return false;
-  state.money -= cost;
+  const crop = crops[cropId];
+  const purse = crop.stardust ? 'stardust' : 'money';
+  const cost = (crop.stardust || crop.cost) * quantity;
+  if (!isCropUnlocked(state, cropId) || state[purse] < cost) return false;
+  state[purse] -= cost;
   state.seeds[cropId] = (state.seeds[cropId] || 0) + quantity;
   return true;
 }
@@ -164,17 +198,29 @@ export function firstSeedAvailable(state) {
 
 export function updateWorld(state, dt) {
   const events = [];
+  advanceClock(state, dt);
   for (const [planetId, planetState] of Object.entries(state.planets)) {
-    for (const ev of updateWeather(planetState.weather, planetId, dt)) {
-      if (ev.type === 'start' && ev.kind === 'rain' && planetId === state.currentPlanet) state.stats.rains += 1;
+    const { weather, plots } = planetState;
+    for (const ev of updateWeather(weather, planetId, dt)) {
+      if (ev.type === 'start' && planetId === state.currentPlanet) {
+        if (ev.kind === 'rain') state.stats.rains += 1;
+        state.tally.weather[ev.kind] = (state.tally.weather[ev.kind] || 0) + 1;
+      }
       events.push({ kind: 'weather', type: ev.type, weather: ev.kind, planetId });
     }
-    const effects = weatherEffects(planetState.weather);
+    const layout = getLayout(planetId);
+    const effects = weatherEffects(weather);
     const dryness = planets[planetId].dryness * effects.dryMultiplier;
-    planetState.plots.forEach((plot, index) => {
-      for (const kind of updatePlot(plot, dt, dryness, effects.rainPerSecond)) events.push({ kind, planetId, index });
+    plots.forEach((plot, index) => {
+      const boost = plot.crop ? growthBoost({ layout, plots, index, weather, clock: state.clock }) : 1;
+      for (const kind of updatePlot(plot, dt, dryness, effects.rainPerSecond, boost)) {
+        if (kind === 'ripe') plot.golden = Math.random() < goldenChance({ layout, plots, index, weather });
+        events.push({ kind, planetId, index });
+      }
     });
   }
+  const here = currentPlanetState(state);
+  state.tally.friendPairs = Math.max(state.tally.friendPairs, friendPairs(getLayout(state.currentPlanet), here.plots));
   return events;
 }
 
@@ -246,6 +292,7 @@ export function loadState(slot = 1, storage = globalThis.localStorage) {
       else ensurePlanet(state, id);
     });
     ensurePlanet(state, state.currentPlanet);
+    addNewSystems(state);
     return state;
   } catch (error) {
     return null;

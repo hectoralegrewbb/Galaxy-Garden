@@ -27,7 +27,7 @@ function showErrors() {
 async function startGame() {
   if (isDebug()) showErrors();
   try {
-    await document.fonts.load('8px "Press Start 2P"');
+    await document.fonts.load('8px "Galaxy Pixel"');
   } catch (error) {
     console.warn('No se pudo cargar la fuente pixel', error);
   }
@@ -41,7 +41,7 @@ async function startGame() {
     pixelArt: true,
     roundPixels: true,
     antialias: false,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scale: { mode: Phaser.Scale.NONE, zoom: size.zoom, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 4 },
     scene: [BootScene, TitleScene, FarmScene, HudScene],
   });
@@ -60,7 +60,8 @@ async function startGame() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       const next = computeGameSize();
-      game.scale.setGameSize(next.width, next.height);
+      game.scale.setZoom(next.zoom);
+      game.scale.resize(next.width, next.height);
     }, 150);
   });
   document.addEventListener('visibilitychange', () => {

@@ -34,31 +34,19 @@ export class ViewController {
 
   setMode(mode, onDone) {
     if (this.busy || mode === this.mode) return false;
-    const goingOut = viewModes.indexOf(mode) > viewModes.indexOf(this.mode);
     const from = this.layers[this.mode];
     const to = this.layers[mode];
     this.busy = true;
     this.mode = mode;
-    const fromDisplay = from.display();
-    const toDisplay = to.display();
-    const fromScale = fromDisplay.scaleX;
-    const toScale = toDisplay.scaleX;
     to.setVisible(true);
-    toDisplay.setAlpha(0).setScale(toScale * (goingOut ? 1.6 : 0.55));
-    this.scene.tweens.add({ targets: fromDisplay, alpha: 0, scale: fromScale * (goingOut ? 0.55 : 1.6), duration: 260, ease: 'Quad.In' });
-    this.scene.tweens.add({
-      targets: toDisplay,
-      alpha: 1,
-      scale: toScale,
-      duration: 300,
-      delay: 120,
-      ease: 'Back.Out',
-      onComplete: () => {
-        from.setVisible(false);
-        fromDisplay.setAlpha(1).setScale(fromScale);
-        this.busy = false;
-        if (onDone) onDone();
-      },
+    // fundido cruzado, sin escalar: los pixeles nunca cambian de tamaño
+    const tween = (layer, start, end, delay, onComplete) => this.scene.tweens.add({ targets: layer.display().setAlpha(start), alpha: end, duration: 240, delay, onComplete });
+    tween(from, 1, 0, 0);
+    tween(to, 0, 1, 90, () => {
+      from.setVisible(false);
+      from.display().setAlpha(1);
+      this.busy = false;
+      if (onDone) onDone();
     });
     return true;
   }

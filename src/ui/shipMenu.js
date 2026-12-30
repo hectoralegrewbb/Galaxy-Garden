@@ -1,30 +1,19 @@
 // Menu de la nave: vender la cosecha y comprar semillas, arboles, herramientas, robots y combustible.
-// Tres pestañas para que entre en un celular parado: Cultivos, Árboles y Equipo.
-import { crops, cropOrder, treeOrder } from '../config/crops.js';
+// Tres pestañas para que entre en un celular parado: Plantas, Árboles y Equipo.
+import { crops, cropOrder, treeOrder, areFriends } from '../config/crops.js';
 import { shopItems, shopOrder } from '../config/shop.js';
 import { robotByShopId } from '../config/robots.js';
 import { palette } from '../art/palette.js';
-import {
-  basketValue,
-  basketCount,
-  sellBasket,
-  buySeeds,
-  buyItem,
-  isCropUnlocked,
-  isItemUnlocked,
-  currentPlanetState,
-} from '../model/gameState.js';
+import { basketCount, basketValue, buyItem, buySeeds, currentPlanetState, isCropUnlocked, isItemUnlocked, sellBasket } from '../model/gameState.js';
+import { reservedFor } from '../model/book.js';
 import { drawPanel, makeText, PixelButton, uiColors } from './pixelUi.js';
 import { haptics } from '../systems/haptics.js';
 
-const rowHeight = 23;
 const tabs = [
-  { id: 'seeds', label: 'Plantas' },
-  { id: 'trees', label: 'Árboles' },
-  { id: 'gear', label: 'Equipo' },
+  { id: 'seeds', label: 'Plantas', icon: 'icon_sprout' },
+  { id: 'trees', label: 'Árboles', icon: 'icon_tree' },
+  { id: 'gear', label: 'Equipo', icon: 'icon_robot' },
 ];
-const tabTop = 22;
-const rowsTop = 40;
 
 export class ShipMenu {
   constructor(scene, ctx) {
@@ -60,8 +49,7 @@ export class ShipMenu {
   }
 
   entries(tab = this.tab) {
-    const list = { seeds: cropOrder, trees: treeOrder, gear: shopOrder }[tab];
-    return [{ type: 'sell' }, ...list.map((id) => ({ type: tab === 'gear' ? 'item' : 'seed', id }))];
+    return { seeds: cropOrder, trees: treeOrder, gear: shopOrder }[tab];
   }
 
   showTab(id) {
@@ -82,56 +70,87 @@ export class ShipMenu {
     this.container.add(dim);
 
     const entries = this.entries();
-    const most = Math.max(...tabs.map((t) => this.entries(t.id).length));
-    const columns = width >= 330 && height < 300 ? 2 : 1;
+    const columns = width >= 330 && height < 320 ? 2 : 1;
+    const most = Math.ceil(Math.max(...tabs.map((t) => this.entries(t.id).length)) / columns);
+    const rowsTop = 66;
+    const rowHeight = Math.max(19, Math.min(26, Math.floor((height - 12 - rowsTop) / most)));
+    const colWidth = Math.min(204, Math.floor((width - 14) / columns));
+    const panelW = colWidth * columns + 6;
     const perColumn = Math.ceil(entries.length / columns);
-    const colWidth = Math.min(196, Math.floor((width - 14) / columns));
-    const panelW = colWidth * columns + 8;
-    const panelH = rowsTop + Math.ceil(most / columns) * rowHeight + 4;
+    const panelH = rowsTop + perColumn * rowHeight + 4;
     const px = Math.round((width - panelW) / 2);
-    const py = Math.max(4, Math.round((height - panelH) / 2));
+    // arriba queda fijo entre pestañas: solo cambia el largo
+    const py = Math.max(3, Math.round((height - rowsTop - most * rowHeight - 4) / 2));
 
     this.panel = scene.add.container(px, py);
     const g = scene.add.graphics();
     drawPanel(g, 0, 0, panelW, panelH, uiColors.panel, { light: uiColors.panelLight });
     const blocker = scene.add.zone(0, 0, panelW, panelH).setOrigin(0).setInteractive();
-    this.panel.add([blocker, g]);
-    const title = makeText(scene, 8, 7, 'NAVE', { color: palette.y });
-    this.moneyText = makeText(scene, 58, 7, '', { color: palette.Y });
-    const coin = scene.add.image(51, 10, 'icon_coin');
-    const closeBtn = new PixelButton(scene, { width: 18, height: 16, icon: 'icon_close', fill: uiColors.red, dark: 0xa83440, onPress: () => this.close() });
-    closeBtn.setPosition(panelW - 22, 3);
-    this.panel.add([title, coin, this.moneyText, closeBtn.container]);
-    const tabW = Math.floor((panelW - 8 - (tabs.length - 1) * 2) / tabs.length);
+    const closeBtn = new PixelButton(scene, { width: 22, height: 20, icon: 'icon_close', fill: uiColors.red, dark: 0xa83440, onPress: () => this.close() });
+    closeBtn.setPosition(panelW - 25, 3);
+    this.moneyText = makeText(scene, 62, 7, '', { color: palette.Y });
+    this.dustIcon = scene.add.image(0, 13, 'icon_stardust');
+    this.dustText = makeText(scene, 0, 7, '', { color: palette.Y });
+    this.panel.add([blocker, g, makeText(scene, 8, 7, 'NAVE', { color: palette.y }), scene.add.image(53, 13, 'icon_coin'), this.moneyText, this.dustIcon, this.dustText, closeBtn.container]);
+
+    // venta: siempre a la vista
+    drawPanel(g, 4, 25, panelW - 8, 21, 0x2f4a6a, { shadow: 0, border: 0x1d1840 });
+    this.sellText = makeText(scene, 26, 30, '');
+    this.sellBtn = this.button('Vender', 62, uiColors.green, uiColors.greenDark, () => this.sell());
+    this.sellBtn.setPosition(panelW - 68, 26);
+    this.panel.add([scene.add.image(15, 35, 'icon_basket'), this.sellText, this.sellBtn.container]);
+
+    const tabW = Math.floor((panelW - 12) / tabs.length);
     this.tabButtons = tabs.map((t, i) => {
       const active = t.id === this.tab;
-      const b = new PixelButton(scene, {
-        width: tabW,
-        height: 15,
-        text: t.label,
-        fill: active ? uiColors.yellow : uiColors.panelLight,
-        dark: active ? uiColors.yellowDark : 0x1d1840,
-        textColor: active ? palette.k : palette.w,
-        onPress: () => this.showTab(t.id),
-      });
-      b.setPosition(4 + i * (tabW + 2), tabTop);
+      const b = new PixelButton(scene, { width: tabW, height: 18, text: t.label, fill: active ? uiColors.yellow : uiColors.panelLight, dark: active ? uiColors.yellowDark : 0x1d1840, textColor: active ? palette.k : palette.w, onPress: () => this.showTab(t.id) });
+      if (active) b.label.setShadow(0, 0, palette.k, 0, false, false);
+      b.setPosition(4 + i * (tabW + 2), 47);
       this.panel.add(b.container);
       return b;
     });
-
-    this.rows = [];
-    entries.forEach((entry, i) => {
-      const col = Math.floor(i / perColumn);
-      const row = i % perColumn;
-      const rx = 4 + col * colWidth;
-      const ry = rowsTop + row * rowHeight;
-      this.rows.push(this.buildRow(entry, rx, ry, colWidth - 4));
-    });
+    this.rows = entries.map((id, i) => this.buildRow(id, 4 + Math.floor(i / perColumn) * colWidth, rowsTop + (i % perColumn) * rowHeight, colWidth - 3, rowHeight));
     this.focusGraphics = scene.add.graphics();
     this.panel.add(this.focusGraphics);
-    this.focusables = [...this.tabButtons, ...this.rows.flatMap((row) => [...row.buttons].reverse()), closeBtn];
+    this.focusables = [this.sellBtn, ...this.tabButtons, ...this.rows.flatMap((row) => [...row.buttons].reverse()), closeBtn];
     this.container.add(this.panel);
     this.refresh();
+  }
+
+  button(text, width, fill, dark, onPress) {
+    return new PixelButton(this.scene, { width, height: 18, text, fill, dark, onPress, onDenied: () => this.denied() });
+  }
+
+  buildRow(id, x, y, w, rowHeight) {
+    const scene = this.scene;
+    const g = scene.add.graphics();
+    const h = rowHeight - 1;
+    drawPanel(g, x, y, w, h, uiColors.panelLight, { shadow: 0, border: 0x1d1840 });
+    const seed = Boolean(crops[id]);
+    const mid = y + Math.floor(h / 2);
+    const tight = h < 24;
+    const icon = scene.add.image(x + 13, mid, seed ? 'icon_' + id : 'icon_' + shopItems[id].icon);
+    const name = makeText(scene, x + 25, tight ? mid - 6 : y + 1, '');
+    const detail = makeText(scene, x + 25, y + h - 13, '', { color: palette.y }).setVisible(!tight);
+    this.panel.add([g, icon, name, detail]);
+    const row = { id, seed, icon, name, detail, buttons: [], friends: [], tight };
+    const addButton = (text, width, onPress) => {
+      const b = this.button(text, width, uiColors.green, uiColors.greenDark, onPress);
+      b.setPosition(x + w - 3 - width - row.buttons.reduce((sum, other) => sum + other.width + 1, 0), mid - 9);
+      this.panel.add(b.container);
+      row.buttons.push(b);
+    };
+    if (seed) {
+      addButton('+5', 24, () => this.buySeed(id, 5));
+      addButton('+1', 24, () => this.buySeed(id, 1));
+      // amigas: se ven al lado del precio
+      if (!tight && crops[id].slot === 'bed') {
+        const mates = cropOrder.filter((other) => areFriends(id, other)).slice(0, 3);
+        row.friends = [scene.add.image(0, y + h - 7, 'icon_heart'), ...mates.map((other) => scene.add.image(0, y + h - 7, 'icon_' + other))];
+        this.panel.add(row.friends);
+      }
+    } else addButton('Comprar', 56, () => this.buyItem(id));
+    return row;
   }
 
   // Teclado (PC): flechas para moverse, Enter o Espacio para apretar, Esc para cerrar
@@ -153,87 +172,57 @@ export class ShipMenu {
   }
 
   drawFocus() {
-    const g = this.focusGraphics;
-    g.clear();
+    const g = this.focusGraphics.clear();
     const button = this.focusables[this.focusIndex];
     if (!button || !this.keyboardUsed) return;
     const c = button.container;
-    g.lineStyle(1, 0xf6c945, 1);
-    g.strokeRect(c.x - 1.5, c.y - 1.5, button.width + 3, button.height + 2);
-  }
-
-  buildRow(entry, x, y, w) {
-    const scene = this.scene;
-    const g = scene.add.graphics();
-    drawPanel(g, x, y, w, rowHeight - 2, uiColors.panelLight, { shadow: 0, border: 0x1d1840 });
-    const iconKey = entry.type === 'sell' ? 'icon_star' : entry.type === 'seed' ? 'icon_' + crops[entry.id].icon : 'icon_' + shopItems[entry.id].icon;
-    const icon = scene.add.image(x + 10, y + 10, iconKey);
-    const name = makeText(scene, x + 20, y + 3, '');
-    const detail = makeText(scene, x + 20, y + 12, '', { color: palette.y });
-    this.panel.add([g, icon, name, detail]);
-    const row = { entry, icon, name, detail, buttons: [] };
-    const addButton = (text, bw, onPress) => {
-      const b = new PixelButton(scene, {
-        width: bw,
-        height: 16,
-        text,
-        fill: uiColors.green,
-        dark: uiColors.greenDark,
-        onPress,
-        onDenied: () => this.denied(),
-      });
-      b.setPosition(x + w - 3 - bw - row.buttons.reduce((sum, other) => sum + other.width + 2, 0), y + 2);
-      this.panel.add(b.container);
-      row.buttons.push(b);
-      return b;
-    };
-    if (entry.type === 'sell') addButton('Vender', 56, () => this.sell());
-    if (entry.type === 'seed') {
-      addButton('+5', 24, () => this.buySeed(entry.id, 5));
-      addButton('+1', 24, () => this.buySeed(entry.id, 1));
-    }
-    if (entry.type === 'item') addButton('Comprar', 64, () => this.buyItem(entry.id));
-    return row;
+    g.fillStyle(0xffe98a, 1).fillRect(c.x - 1, c.y - 2, button.width + 2, 1).fillRect(c.x - 1, c.y + button.height, button.width + 2, 1).fillRect(c.x - 2, c.y - 1, 1, button.height + 1).fillRect(c.x + button.width + 1, c.y - 1, 1, button.height + 1);
   }
 
   refresh() {
-    const state = this.ctx.state;
+    const { state } = this.ctx;
     this.moneyText.setText(String(state.money));
-    const planet = currentPlanetState(state);
-    for (const row of this.rows) {
-      const { entry } = row;
-      if (entry.type === 'sell') {
-        const value = basketValue(state);
-        row.name.setText('Cosecha x' + basketCount(state));
-        row.detail.setText(value ? '+$' + value : 'vacía');
-        row.buttons[0].setEnabled(value > 0);
-      } else if (entry.type === 'seed') {
-        const crop = crops[entry.id];
-        const unlocked = isCropUnlocked(state, entry.id);
-        row.name.setText(crop.name + ' x' + (state.seeds[entry.id] || 0));
-        row.detail.setText(unlocked ? '$' + crop.cost : 'vida ' + Math.round(crop.unlockLife * 100) + '%');
-        row.detail.setColor(unlocked ? palette.y : palette.s);
-        row.icon.setTexture(unlocked ? 'icon_' + crop.icon : 'icon_lock');
-        row.buttons[0].setEnabled(unlocked && state.money >= crop.cost * 5);
-        row.buttons[1].setEnabled(unlocked && state.money >= crop.cost);
-      } else {
-        const item = shopItems[entry.id];
-        const unlocked = isItemUnlocked(state, entry.id);
-        let extra = '';
-        let done = false;
-        if (entry.id === 'bigCan' && state.canCapacity >= 10) done = true;
-        if (item.robot) extra = ' ' + planet.robots[item.robot] + '/' + item.maxPerPlanet;
-        if (entry.id === 'fuel') extra = ' tenés ' + state.fuel;
-        if (item.robot && planet.robots[item.robot] >= item.maxPerPlanet) done = true;
-        row.name.setText(item.name);
-        row.detail.setText(!unlocked ? 'vida ' + Math.round(item.unlockLife * 100) + '%' : done ? 'listo' + extra : '$' + item.price + extra);
-        row.detail.setColor(unlocked && !done ? palette.y : palette.s);
-        row.icon.setTexture(unlocked ? 'icon_' + item.icon : 'icon_lock');
-        row.buttons[0].setEnabled(unlocked && !done && state.money >= item.price);
-      }
-    }
+    const dustX = 62 + this.moneyText.width + 12;
+    this.dustIcon.setX(dustX).setVisible(state.stardust > 0);
+    this.dustText.setX(dustX + 8).setText(state.stardust > 0 ? String(state.stardust) : '');
+    const keep = reservedFor(state);
+    const kept = Object.values(keep).reduce((sum, n) => sum + n, 0);
+    const value = basketValue(state, keep);
+    const count = basketCount(state);
+    this.sellText.setText(!count ? 'Canasta vacía' : value ? '+$' + value + (kept ? ' (guarda ' + kept + ')' : '') : kept + ' para pedidos').setColor(value ? palette.Y : palette.s);
+    this.sellBtn.setEnabled(value > 0);
+    for (const row of this.rows) (row.seed ? this.refreshSeed : this.refreshItem).call(this, row, state);
     this.drawFocus();
     this.ctx.bus.emit('money');
+  }
+
+  refreshSeed(row, state) {
+    const crop = crops[row.id];
+    const unlocked = isCropUnlocked(state, row.id);
+    const owned = state.seeds[row.id] || 0;
+    const price = unlocked ? (crop.stardust ? crop.stardust + ' de polvo' : '$' + crop.cost) : 'vida ' + Math.round(crop.unlockLife * 100) + '%';
+    row.name.setText(crop.name + (owned ? ' x' + owned : '') + (row.tight ? ' ' + price : '')).setColor(unlocked ? palette.w : palette.s);
+    row.detail.setText(price).setColor(unlocked ? palette.y : palette.s);
+    row.icon.setTexture(unlocked ? 'icon_' + row.id : 'icon_lock');
+    row.friends.forEach((image, i) => image.setVisible(unlocked).setX(row.detail.x + row.detail.width + 11 + i * 14));
+    const purse = crop.stardust ? state.stardust : state.money;
+    const cost = crop.stardust || crop.cost;
+    row.buttons[0].setEnabled(unlocked && purse >= cost * 5);
+    row.buttons[1].setEnabled(unlocked && purse >= cost);
+  }
+
+  refreshItem(row, state) {
+    const item = shopItems[row.id];
+    const planet = currentPlanetState(state);
+    const unlocked = isItemUnlocked(state, row.id);
+    const have = item.robot ? planet.robots[item.robot] : 0;
+    const done = (row.id === 'bigCan' && state.canCapacity >= 10) || (item.robot && have >= item.maxPerPlanet);
+    const extra = item.robot ? ' ' + have + '/' + item.maxPerPlanet : row.id === 'fuel' ? ' tenés ' + state.fuel : '';
+    const price = !unlocked ? 'vida ' + Math.round(item.unlockLife * 100) + '%' : done ? 'listo' + extra : '$' + item.price + extra;
+    row.name.setText(item.name + (row.tight ? ' ' + price : '')).setColor(unlocked ? palette.w : palette.s);
+    row.detail.setText(price).setColor(unlocked && !done ? palette.y : palette.s);
+    row.icon.setTexture(unlocked ? 'icon_' + item.icon : 'icon_lock');
+    row.buttons[0].setEnabled(unlocked && !done && state.money >= item.price);
   }
 
   denied() {
@@ -242,7 +231,7 @@ export class ShipMenu {
   }
 
   sell() {
-    const amount = sellBasket(this.ctx.state);
+    const amount = sellBasket(this.ctx.state, reservedFor(this.ctx.state));
     if (!amount) return this.denied();
     this.ctx.sfx.play('sell');
     haptics.play('sell');

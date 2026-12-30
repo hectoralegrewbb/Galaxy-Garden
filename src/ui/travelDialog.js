@@ -20,7 +20,7 @@ export class TravelDialog {
     const dim = scene.add.rectangle(0, 0, width, height, 0x0d0a1c, 0.55).setOrigin(0).setInteractive();
     dim.on('pointerdown', () => this.close());
     const w = Math.min(width - 16, 236);
-    const h = 74;
+    const h = 78;
     const x = Math.round((width - w) / 2);
     const y = Math.round((height - h) / 2);
     const g = scene.add.graphics();
@@ -33,8 +33,8 @@ export class TravelDialog {
     }).setOrigin(0.5, 0);
     this.container.add([dim, g, title, detail]);
     const go = new PixelButton(scene, {
-      width: 78,
-      height: 18,
+      width: 84,
+      height: 22,
       text: 'Viajar',
       icon: 'icon_fuel',
       fill: uiColors.green,

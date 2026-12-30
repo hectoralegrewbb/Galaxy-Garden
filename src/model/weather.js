@@ -1,12 +1,18 @@
 // Ciclo de clima de un planeta: despejado -> aviso -> evento -> despejado. Sin Phaser.
-import { planetWeather, weatherKinds } from '../config/weather.js';
+import { planetWeather, weatherKinds, rainbow, durationOf } from '../config/weather.js';
 
 function between([min, max]) {
   return min + Math.random() * (max - min);
 }
 
 function pickKind(odds) {
-  return Math.random() < odds.rain ? 'rain' : 'dust';
+  const entries = Object.entries(odds);
+  let roll = Math.random() * entries.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [kind, weight] of entries) {
+    roll -= weight;
+    if (roll <= 0) return kind;
+  }
+  return entries[0][0];
 }
 
 export function createWeather(planetId, firstDelay = null, firstKind = null) {
@@ -17,6 +23,7 @@ export function createWeather(planetId, firstDelay = null, firstKind = null) {
     timeLeft: firstDelay ?? between(config.clearTime),
     duration: 0,
     warned: false,
+    rainbow: 0,
   };
 }
 
@@ -25,6 +32,7 @@ export function updateWeather(weather, planetId, dt) {
   const config = planetWeather[planetId];
   const events = [];
   weather.timeLeft -= dt;
+  if (weather.rainbow > 0) weather.rainbow = Math.max(0, weather.rainbow - dt);
   if (weather.kind === 'clear') {
     if (!weather.warned && weather.timeLeft <= config.forecast) {
       weather.warned = true;
@@ -32,12 +40,13 @@ export function updateWeather(weather, planetId, dt) {
     }
     if (weather.timeLeft <= 0) {
       weather.kind = weather.next;
-      weather.duration = between(config.duration[weather.kind]);
+      weather.duration = between(durationOf(config, weather.kind));
       weather.timeLeft = weather.duration;
       events.push({ type: 'start', kind: weather.kind });
     }
   } else if (weather.timeLeft <= 0) {
     events.push({ type: 'end', kind: weather.kind });
+    if (weather.kind === 'rain') weather.rainbow = rainbow.seconds;
     weather.kind = 'clear';
     weather.next = pickKind(config.odds);
     weather.timeLeft = between(config.clearTime);
@@ -48,6 +57,20 @@ export function updateWeather(weather, planetId, dt) {
 
 export function weatherEffects(weather) {
   return weatherKinds[weather ? weather.kind : 'clear'];
+}
+
+// Ritmo de crecimiento que pone el cielo (evento en curso y arcoiris)
+export function skyGrowth(weather) {
+  return weatherEffects(weather).growth * (weather && weather.rainbow > 0 ? rainbow.growth : 1);
+}
+
+// Adelanta un evento: lo pide una carta. Queda anunciado como cualquier otro.
+export function callWeather(weather, planetId, kind) {
+  if (weather.kind !== 'clear') return false;
+  weather.next = kind;
+  weather.warned = false;
+  weather.timeLeft = Math.min(weather.timeLeft, planetWeather[planetId].forecast + 6);
+  return true;
 }
 
 // 0..1: que tan cerca esta el evento (para que las nubes se acerquen en la vista de planeta)

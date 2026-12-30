@@ -26,9 +26,13 @@ import { Starfield } from '../view/starfield.js';
 import { ViewController } from '../view/viewController.js';
 import { Tutorial } from '../systems/tutorial.js';
 import { haptics } from '../systems/haptics.js';
-import { closeZoomLevels, plotSpacing, cameraLead, farmerSpeed } from '../config/constants.js';
+import { plotSpacing, cameraLead, farmerSpeed } from '../config/constants.js';
 import { weatherTexts } from '../config/weather.js';
-import { weatherApproach, weatherIntensity } from '../model/weather.js';
+import { hexToInt, mixHex } from '../art/palette.js';
+import { callWeather, weatherApproach, weatherIntensity } from '../model/weather.js';
+import { skyAt } from '../model/clock.js';
+import { Drops, windSeed } from '../model/drops.js';
+import { readyOrders, updateBook } from '../model/book.js';
 
 export class FarmScene extends Phaser.Scene {
   constructor() {
@@ -45,7 +49,7 @@ export class FarmScene extends Phaser.Scene {
     this.planetView = null;
     this.traveling = false;
     this.starfield = new Starfield(this);
-    this.weatherTint = this.add.rectangle(0, 0, 8, 8, 0xc98a4e, 0).setOrigin(0).setDepth(12);
+    this.tint = this.add.rectangle(0, 0, 8, 8, 0xc98a4e, 0).setOrigin(0).setDepth(12);
     this.galaxy = new GalaxyRenderer(this);
     this.camAngle = 0;
     this.saveTimer = 0;
@@ -73,13 +77,13 @@ export class FarmScene extends Phaser.Scene {
     this.farmer = new Farmer(this.planetState.farmerAngle || 0);
     this.camAngle = this.farmer.angle;
     this.bots = buildRobots(this.planetState, this.layoutData.radius);
-    this.surface = new SurfaceRenderer(this, planetId, this.layoutData);
-    this.planetView = new PlanetViewRenderer(this, planetId, this.layoutData);
-    // display puede ser una funcion: la textura de la superficie se recrea al cambiar el tamaño
-    const wrap = (target, display) => ({ setVisible: (v) => target.setVisible(v), display: typeof display === 'function' ? display : () => display });
+    this.drops = new Drops(this.layoutData.radius);
+    this.surface = new SurfaceRenderer(this, this.ctx.bank, planetId, this.layoutData);
+    this.planetView = new PlanetViewRenderer(this, this.ctx.bank, planetId, this.layoutData);
+    const wrap = (target, display) => ({ setVisible: (v) => target.setVisible(v), display: () => display });
     const mode = this.views ? this.views.mode : 'surface';
     this.views = new ViewController(this, {
-      surface: wrap(this.surface, () => this.surface.rt),
+      surface: wrap(this.surface, this.surface.container),
       planet: wrap(this.planetView, this.planetView.container),
       galaxy: wrap(this.galaxy, this.galaxy.container),
     });
@@ -92,15 +96,15 @@ export class FarmScene extends Phaser.Scene {
     const { width, height } = this.scale.gameSize;
     this.width = width;
     this.height = height;
-    this.surface.resize(width, height, closeZoomLevels[0]);
+    this.surface.resize(width, height);
     const portrait = height > width;
-    const top = portrait ? 78 : 44;
+    const top = portrait ? 70 : 34;
     const bottom = portrait ? 60 : 30;
     const fit = Math.min(width / 2 - 30, (height - top - bottom - 24) / 2);
     this.planetView.resize(width, height, Math.min(fit, this.layoutData.radius * 0.75));
     this.planetView.container.setPosition(Math.round(width / 2), Math.round(top + 24 + (height - top - bottom - 24) / 2));
     this.galaxy.resize(width, height);
-    this.weatherTint.setSize(width, height);
+    this.tint.setSize(width, height);
   }
 
   bindInput() {
@@ -123,7 +127,7 @@ export class FarmScene extends Phaser.Scene {
     k.V.on('down', () => this.cycleView());
     k.Z.on('down', () => this.zoom(-1));
     k.X.on('down', () => this.zoom(1));
-    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'].forEach((name, i) => k[name].on('down', () => this.selectCrop(this.unlockedSeeds()[i])));
+    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'].forEach((name, i) => k[name].on('down', () => this.selectCrop(this.ownedSeeds()[i])));
     this.input.on('wheel', (pointer, over, dx, dy) => this.zoom(dy > 0 ? 1 : -1));
     const pick = (step) => {
       if (this.views.mode !== 'galaxy' || this.ctx.menuOpen || this.traveling) return;
@@ -151,6 +155,14 @@ export class FarmScene extends Phaser.Scene {
       this.ctx.menuOpen = false;
       this.scene.stop('hud');
       this.scene.start('title');
+    });
+    on('book:read', (letter) => {
+      if (letter.nextWeather) callWeather(this.planetState.weather, this.state.currentPlanet, letter.nextWeather);
+      this.save();
+    });
+    on('book:changed', () => {
+      this.checkGoals();
+      this.save();
     });
     on('shop:sold', () => {
       this.tutorial.notify('sell');
@@ -219,8 +231,8 @@ export class FarmScene extends Phaser.Scene {
   }
 
   cycleCrop() {
-    const available = seedOrder.filter((id) => (this.state.seeds[id] || 0) > 0);
-    const list = available.length ? available : this.unlockedSeeds();
+    const owned = this.ownedSeeds();
+    const list = owned.length ? owned : this.unlockedSeeds();
     const next = list[(list.indexOf(this.state.selectedCrop) + 1) % list.length];
     this.selectCrop(next);
   }
@@ -273,12 +285,16 @@ export class FarmScene extends Phaser.Scene {
         this.ctx.sfx.play('click');
         this.bus.emit('openShip');
         break;
+      case 'mail':
+        this.ctx.sfx.play('click');
+        this.bus.emit('openBook');
+        break;
       case 'plant':
         if (plantPlot(plot, action.cropId, action.slot)) {
           this.state.seeds[action.cropId] -= 1;
           this.countPlanted(action.cropId);
           this.state.selectedCrop = action.cropId;
-          this.farmer.act();
+          this.farmer.act('plant');
           this.surface.effectAt(angle, 'plant');
           this.ctx.sfx.play('plant');
           haptics.play('plant');
@@ -290,7 +306,7 @@ export class FarmScene extends Phaser.Scene {
         waterPlot(plot);
         this.state.water -= 1;
         this.state.stats.watered += 1;
-        this.farmer.act();
+        this.farmer.act('water');
         this.surface.effectAt(angle, 'water');
         this.ctx.sfx.play('water');
         haptics.play('water');
@@ -299,13 +315,14 @@ export class FarmScene extends Phaser.Scene {
       case 'harvest': {
         const result = harvestPlot(plot);
         if (!result) break;
-        addToBasket(this.state, result.cropId, result.amount);
-        this.farmer.act();
-        this.surface.effectAt(angle, 'harvest');
+        addToBasket(this.state, result.cropId, result.amount, result.golden);
+        this.farmer.act('harvest');
+        this.surface.effectAt(angle, result.golden ? 'golden' : 'harvest');
         this.ctx.sfx.play('harvest');
-        haptics.play('harvest');
+        haptics.play(result.golden ? 'unlock' : 'harvest');
+        if (result.golden) this.celebrateGolden(result.cropId);
         const from = this.views.mode === 'surface' ? this.surface.worldToScreen(angle, 14) : { x: this.width / 2, y: this.height / 2 };
-        this.bus.emit('harvestFly', { x: from.x, y: from.y, icon: 'icon_' + crops[result.cropId].icon, amount: result.amount });
+        this.bus.emit('harvestFly', { x: from.x, y: from.y, icon: 'icon_' + result.cropId, amount: result.amount });
         this.tutorial.notify('harvest');
         break;
       }
@@ -329,6 +346,11 @@ export class FarmScene extends Phaser.Scene {
     }
     this.checkGoals();
     this.save();
+  }
+
+  celebrateGolden(cropId) {
+    this.ctx.sfx.play('golden');
+    this.bus.emit('unlock', '¡' + crops[cropId].name + ' dorada! Vale el triple');
   }
 
   countPlanted(cropId) {
@@ -378,7 +400,7 @@ export class FarmScene extends Phaser.Scene {
   weatherView() {
     const w = this.planetState.weather;
     const id = this.state.currentPlanet;
-    return { kind: w.kind, next: w.next, intensity: weatherIntensity(w), approach: weatherApproach(w, id) };
+    return { kind: w.kind, next: w.next, intensity: weatherIntensity(w), approach: weatherApproach(w, id), rainbow: w.rainbow };
   }
 
   onWeather(ev) {
@@ -387,19 +409,26 @@ export class FarmScene extends Phaser.Scene {
       this.ctx.sfx.play('forecast');
       this.bus.emit('toast', text);
     } else if (ev.type === 'start') {
-      this.ctx.sfx.play(ev.weather === 'rain' ? 'rainStart' : 'dustStart');
-      haptics.play(ev.weather === 'rain' ? 'water' : 'denied');
-      this.bus.emit(ev.weather === 'rain' ? 'unlock' : 'toast', text);
+      this.ctx.sfx.play(ev.weather + 'Start');
+      haptics.play(ev.weather === 'rain' ? 'water' : 'tap');
+      this.bus.emit(ev.weather === 'dust' ? 'toast' : 'unlock', text);
     } else {
-      this.bus.emit('toast', text);
+      if (ev.weather === 'rain') this.ctx.sfx.play('rainbow');
+      this.bus.emit(ev.weather === 'rain' ? 'unlock' : 'toast', text);
     }
   }
 
-  // Tinte suave de pantalla mientras dura el evento (el sonido lo sigue systems/music.js)
-  updateWeatherScreen(weather) {
-    const target = weather.kind === 'dust' ? 0.2 : weather.kind === 'rain' ? 0.14 : 0;
-    this.weatherTint.setFillStyle(weather.kind === 'dust' ? 0xc98a4e : 0x2a4a8a, target * weather.intensity);
-    this.weatherTint.setVisible(weather.kind !== 'clear' && this.views.mode !== 'galaxy');
+  // Un solo tinte de pantalla: la hora del dia mas lo que ponga el clima
+  updateTint(weather, sky) {
+    const mood = { dust: ['#c98a4e', 0.2], rain: ['#2a4a8a', 0.16], snow: ['#dbe8ff', 0.1], stars: ['#2a1f6a', sky.night ? 0 : 0.34], wind: ['#d6f0e4', 0.05] }[weather.kind];
+    const strong = mood ? mood[1] * weather.intensity : 0;
+    const total = sky.tintAlpha + strong;
+    const color = total > 0 ? mixHex(sky.tint, mood ? mood[0] : sky.tint, strong / total) : sky.tint;
+    this.tint.setFillStyle(hexToInt(color), Math.min(0.42, total)).setVisible(total > 0.01 && this.views.mode === 'surface');
+  }
+
+  ownedSeeds() {
+    return seedOrder.filter((id) => (this.state.seeds[id] || 0) > 0);
   }
 
   unlockedSeeds() {
@@ -423,9 +452,44 @@ export class FarmScene extends Phaser.Scene {
     }
     if (done.kind === 'water') this.state.stats.watered += 1;
     if (done.kind === 'revive' || done.kind === 'tend') this.surface.effectAt(angle, 'grow');
-    if (done.kind === 'harvest') this.surface.effectAt(angle, 'harvest');
+    if (done.kind === 'harvest') {
+      this.surface.effectAt(angle, done.golden ? 'golden' : 'harvest');
+      if (done.golden) this.celebrateGolden(done.cropId);
+    }
     if (done.kind === 'plant') this.bus.emit('selection', this.state.selectedCrop);
     if (near) this.ctx.sfx.play(sounds[done.kind]);
+  }
+
+  // Estrellas caidas y semillas del viento
+  updateDrops(dt) {
+    this.drops.update(dt, this.planetState.weather, this.farmer.angle);
+    for (const item of this.drops.collect(this.farmer.angle, this.farmer.height)) {
+      haptics.play('harvest');
+      if (item.kind === 'star') {
+        this.state.stardust += 1;
+        this.state.tally.stardust += 1;
+        this.ctx.sfx.play('star');
+        this.surface.effectAt(item.angle, 'star');
+        this.surface.float('icon_stardust', item.angle, 34);
+        this.bus.emit('toast', 'Polvo de estrellas: tenés ' + this.state.stardust);
+      } else {
+        const id = windSeed(this.state);
+        this.state.seeds[id] = (this.state.seeds[id] || 0) + 1;
+        this.ctx.sfx.play('ripe');
+        this.surface.float('icon_' + id, item.angle, 50);
+        this.bus.emit('toast', 'El viento trajo una semilla de ' + crops[id].name.toLowerCase());
+        this.bus.emit('selection', this.state.selectedCrop);
+      }
+      this.save();
+    }
+  }
+
+  updateMail(dt) {
+    for (const event of updateBook(this.state, dt)) {
+      this.ctx.sfx.play(event === 'letterReady' ? 'unlock' : 'mail');
+      if (event !== 'order') haptics.play('unlock');
+      this.bus.emit('book:' + event);
+    }
   }
 
   syncBots() {
@@ -447,7 +511,7 @@ export class FarmScene extends Phaser.Scene {
     });
     this.ctx.sfx.play('unlock');
     haptics.play('unlock');
-    this.bus.emit('unlock', 'Nuevo en la nave: ' + names.join(', '));
+    this.bus.emit('unlock', 'Nuevo en la nave: ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' y más' : ''));
   }
 
   save() {
@@ -500,17 +564,23 @@ export class FarmScene extends Phaser.Scene {
     const life = planetLife(this.planetState);
     this.action = resolveAction(this.state, this.layoutData, this.planetState.plots, this.farmer.angle);
     const weather = this.weatherView();
-    this.updateWeatherScreen(weather);
-    const view = { dt, camAngle: this.camAngle, farmer: this.farmer, plots: this.planetState.plots, planetLife: life, bots: this.bots, bubbleKey: this.action.icon, showTreeSpots: this.isCarryingTree(), weather };
-    this.starfield.update(dt, this.width, this.height, -this.camAngle * 0.25);
-    if (this.surface.rt.visible) this.surface.update(view);
+    const sky = skyAt(this.state.clock);
+    const onSurface = this.views.mode === 'surface' || this.surface.container.visible;
+    const atmosphere = Math.min(1, life * 1.3);
+    this.updateTint(weather, sky);
+    this.updateDrops(dt);
+    this.updateMail(dt);
+    const mail = ['unread', 'ready'].includes(this.state.book.status) || readyOrders(this.state) > 0;
+    const view = { dt, camAngle: this.camAngle, farmer: this.farmer, plots: this.planetState.plots, planetLife: life, bots: this.bots, bubbleKey: this.action.icon, showTreeSpots: this.isCarryingTree(), weather, sky, atmosphere, drops: this.drops.items, mail };
+    this.starfield.update(dt, this.width, this.height, -this.camAngle * 0.25, onSurface ? { sky, strength: atmosphere, horizonY: this.surface.horizonY, radius: this.surface.radius, clock: this.state.clock } : null);
+    if (this.surface.container.visible) this.surface.update(view);
     if (this.planetView.container.visible) this.planetView.update(view);
     if (this.galaxy.container.visible) {
       const lifeByPlanet = Object.fromEntries(Object.entries(this.state.planets).map(([id, p]) => [id, planetLife(p)]));
       const weatherByPlanet = Object.fromEntries(Object.entries(this.state.planets).map(([id, p]) => [id, p.weather]));
       this.galaxy.update({ dt, lifeByPlanet, weatherByPlanet, current: this.state.currentPlanet, visited: this.state.visited });
     }
-    this.ctx.frame = { action: this.action, life, mode: this.views.mode, weather: this.planetState.weather };
+    this.ctx.frame = { action: this.action, life, mode: this.views.mode, weather: this.planetState.weather, sky };
     this.ctx.music.follow({ mode: this.views.mode, planetId: this.state.currentPlanet, life, weather });
 
     this.saveTimer += dt;

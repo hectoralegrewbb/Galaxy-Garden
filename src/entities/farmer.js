@@ -3,6 +3,9 @@
 import { farmerSpeed, farmerAccel, farmerBrake, jumpVelocity, gravity, coyoteTime, jumpBuffer } from '../config/constants.js';
 import { wrapAngle, angleDelta } from '../model/planetLayout.js';
 
+const actTimes = { plant: 0.32, water: 0.5, harvest: 0.45 };
+const actFrames = { plant: 'farmerPlant', water: 'farmerWater', harvest: 'farmerHarvest' };
+
 const approach = (value, goal, rate, dt) => value + (goal - value) * Math.min(1, rate * dt);
 
 export class Farmer {
@@ -65,8 +68,10 @@ export class Farmer {
     return true;
   }
 
-  act() {
-    this.actTimer = 0.22;
+  // kind: 'plant', 'water', 'harvest' (cada uno tiene su gesto)
+  act(kind = 'plant') {
+    this.actKind = kind;
+    this.actTimer = actTimes[kind] || 0.3;
   }
 
   // direction: -1, 0, 1 desde el teclado o los botones. Devuelve eventos ('step', 'land', 'arrived', 'jump').
@@ -143,16 +148,21 @@ export class Farmer {
     }
   }
 
-  // Escala para estirar/aplastar el sprite (sin tocar el pixel art: pasos enteros chicos)
-  scaleXY() {
-    const s = this.squash;
-    return s >= 0 ? [1 + 0.12 * s, 1 - 0.14 * s] : [1 + 0.08 * s, 1 - 0.12 * s];
+  // Aplastar (>0) o estirar (<0) en pixeles de arte
+  squashPixels() {
+    return Math.round(this.squash * (this.squash > 0 ? 7 : 5));
+  }
+
+  // Se inclina hacia donde corre
+  leanPixels() {
+    return this.grounded ? Math.round((this.speed / farmerSpeed) * 1.4) : 0;
   }
 
   frameKey() {
-    if (this.actTimer > 0) return 'farmerAct';
-    if (!this.grounded) return 'farmerWalk0';
+    if (this.actTimer > 0) return actFrames[this.actKind] || 'farmerPlant';
+    if (!this.grounded) return 'farmerJump';
     if (this.moving) return 'farmerWalk' + (Math.floor(this.walkTime * 9) % 4);
+    if (this.idleTime % 3.4 > 3.24) return 'farmerGlint';
     return Math.floor(this.idleTime * 1.6) % 2 === 0 ? 'farmerIdle0' : 'farmerIdle1';
   }
 }
